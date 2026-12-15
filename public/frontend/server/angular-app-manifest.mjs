@@ -1,78 +1,77 @@
 
 export default {
   bootstrap: () => import('./main.server.mjs').then(m => m.default),
-  inlineCriticalCss: true,
+  inlineCriticalCss: false,
   baseHref: '/',
   locale: undefined,
   routes: undefined,
   entryPointToBrowserMapping: {
   "src/app/pages/sidebar/coaches/coaches.ts": [
-    "chunk-3OWQO75N.js",
-    "chunk-BIOVGNQB.js",
-    "chunk-VUCCQPML.js",
-    "chunk-L2J4P4TK.js"
+    "coaches-NC44NBSY.js",
+    "chunk-SKVDHAIO.js",
+    "chunk-ZT4MRWUN.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/sidebar/add-news/add-news.ts": [
-    "chunk-BFZN7BZC.js",
-    "chunk-R5EL3AIH.js",
-    "chunk-BIOVGNQB.js",
-    "chunk-L2J4P4TK.js"
+    "add-news-ZLMBGIHY.js",
+    "chunk-B6G2WDGZ.js",
+    "chunk-SKVDHAIO.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/sidebar/schedule/schedule.ts": [
-    "chunk-4NYHPQQW.js",
-    "chunk-BIOVGNQB.js",
-    "chunk-IHFAPKL4.js",
-    "chunk-VUCCQPML.js",
-    "chunk-3OFU67BU.js",
-    "chunk-L2J4P4TK.js"
+    "schedule-RG345XDM.js",
+    "chunk-SKVDHAIO.js",
+    "chunk-6HS2DRLD.js",
+    "chunk-ZT4MRWUN.js",
+    "chunk-OBC5STN4.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/sidebar/reports/reports.ts": [
-    "chunk-WQX2VIPG.js",
-    "chunk-BIOVGNQB.js",
-    "chunk-L2J4P4TK.js"
+    "reports-6X6CLU4Z.js",
+    "chunk-SKVDHAIO.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/home/home.ts": [
-    "chunk-KVQPEBXT.js",
-    "chunk-R5EL3AIH.js",
-    "chunk-VUCCQPML.js",
-    "chunk-L2J4P4TK.js"
+    "home-3ANQXXKN.js",
+    "chunk-B6G2WDGZ.js",
+    "chunk-ZT4MRWUN.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/login/login.ts": [
-    "chunk-PAV2HHGQ.js",
-    "chunk-L2J4P4TK.js"
+    "login-HJND47RZ.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/registration/registration.ts": [
-    "chunk-MTSBNOS4.js",
-    "chunk-BIOVGNQB.js",
-    "chunk-3OFU67BU.js",
-    "chunk-L2J4P4TK.js"
+    "registration-6IE32WRO.js",
+    "chunk-SKVDHAIO.js",
+    "chunk-OBC5STN4.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/dashboard/dashboard.ts": [
-    "chunk-NQBA4WB2.js",
-    "chunk-BIOVGNQB.js"
+    "dashboard-SGJQJW4L.js",
+    "chunk-SKVDHAIO.js"
   ],
   "src/app/pages/sidebar/dashboard-home/dashboard-home.ts": [
-    "chunk-ICQDGTEN.js"
+    "dashboard-home-IGH55C3R.js"
   ],
   "src/app/pages/sidebar/user-configuration/user-configuration.ts": [
-    "chunk-SSXZV3QP.js",
-    "chunk-IHFAPKL4.js",
-    "chunk-VUCCQPML.js",
-    "chunk-L2J4P4TK.js"
+    "user-configuration-2SZKIOIC.js",
+    "chunk-6HS2DRLD.js",
+    "chunk-ZT4MRWUN.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/sidebar/class-configuration/class-configuration.ts": [
-    "chunk-NIRNAWNB.js",
-    "chunk-L2J4P4TK.js"
+    "class-configuration-ASJSQYUM.js",
+    "chunk-HT2LR2DM.js"
   ],
   "src/app/pages/sidebar/students/students.ts": [
-    "chunk-C2BIJJYP.js",
-    "chunk-3OFU67BU.js",
-    "chunk-L2J4P4TK.js"
+    "students-IKFDHMIY.js",
+    "chunk-OBC5STN4.js",
+    "chunk-HT2LR2DM.js"
   ]
 },
   assets: {
-    'index.csr.html': {size: 67667, hash: '8eded4ccb4b20353de60fd0dd467fdcc181724f79dab5b7d36acafa878fa9b6b', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
-    'index.server.html': {size: 9142, hash: '17819c89b97f17002c5ae320f590a9bbec0e0f02e4f66774d0ac306394971a83', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
-    'styles-FPDJAUOZ.css': {size: 110174, hash: 'iUxOX/xcFuo', text: () => import('./assets-chunks/styles-FPDJAUOZ_css.mjs').then(m => m.default)}
+    'index.csr.html': {size: 8584, hash: '603655f5d1f9c40599ccc60d54443ad74d47d9ba5914ce980d648a0cff8cdc68', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
+    'index.server.html': {size: 9124, hash: 'c8077ef1876fdb16643943c3078104ee4c16d0159e4bbfe76ef321117bc7d708', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)}
   },
 };
