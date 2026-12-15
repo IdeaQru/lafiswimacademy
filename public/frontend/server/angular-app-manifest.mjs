@@ -7,72 +7,72 @@ export default {
   routes: undefined,
   entryPointToBrowserMapping: {
   "src/app/pages/sidebar/coaches/coaches.ts": [
-    "chunk-QVPZSL23.js",
-    "chunk-BM7JHERH.js",
-    "chunk-R7NNLNK2.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-3OWQO75N.js",
+    "chunk-BIOVGNQB.js",
+    "chunk-VUCCQPML.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/add-news/add-news.ts": [
-    "chunk-ZKBFD4UX.js",
-    "chunk-QN3X5CXR.js",
-    "chunk-BM7JHERH.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-BFZN7BZC.js",
+    "chunk-R5EL3AIH.js",
+    "chunk-BIOVGNQB.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/schedule/schedule.ts": [
-    "chunk-IMIDILDS.js",
-    "chunk-BM7JHERH.js",
-    "chunk-YZIDNEVJ.js",
-    "chunk-R7NNLNK2.js",
-    "chunk-WSTRFGGB.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-IXWNLMP6.js",
+    "chunk-BIOVGNQB.js",
+    "chunk-IHFAPKL4.js",
+    "chunk-VUCCQPML.js",
+    "chunk-3OFU67BU.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/reports/reports.ts": [
-    "chunk-G56AMM3L.js",
-    "chunk-BM7JHERH.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-DGGROVKF.js",
+    "chunk-BIOVGNQB.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/home/home.ts": [
-    "chunk-5VMQTPXL.js",
-    "chunk-QN3X5CXR.js",
-    "chunk-R7NNLNK2.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-KVQPEBXT.js",
+    "chunk-R5EL3AIH.js",
+    "chunk-VUCCQPML.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/login/login.ts": [
-    "chunk-ZMXQHYQ7.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-PAV2HHGQ.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/registration/registration.ts": [
-    "chunk-NXGXBQOB.js",
-    "chunk-BM7JHERH.js",
-    "chunk-WSTRFGGB.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-MTSBNOS4.js",
+    "chunk-BIOVGNQB.js",
+    "chunk-3OFU67BU.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/dashboard/dashboard.ts": [
-    "chunk-C33R2RCS.js",
-    "chunk-BM7JHERH.js"
+    "chunk-NQBA4WB2.js",
+    "chunk-BIOVGNQB.js"
   ],
   "src/app/pages/sidebar/dashboard-home/dashboard-home.ts": [
-    "chunk-54N67H3V.js"
+    "chunk-ICQDGTEN.js"
   ],
   "src/app/pages/sidebar/user-configuration/user-configuration.ts": [
-    "chunk-KGAG4WYR.js",
-    "chunk-YZIDNEVJ.js",
-    "chunk-R7NNLNK2.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-SSXZV3QP.js",
+    "chunk-IHFAPKL4.js",
+    "chunk-VUCCQPML.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/class-configuration/class-configuration.ts": [
-    "chunk-6KLDREDI.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-NIRNAWNB.js",
+    "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/students/students.ts": [
-    "chunk-VOM7DVRU.js",
-    "chunk-WSTRFGGB.js",
-    "chunk-ZEOML7JY.js"
+    "chunk-C2BIJJYP.js",
+    "chunk-3OFU67BU.js",
+    "chunk-L2J4P4TK.js"
   ]
 },
   assets: {
-    'index.csr.html': {size: 67667, hash: 'ae93093d2b6f26e47777104b6970ad1478d7931ecb313c17d214848a44fcbf68', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
-    'index.server.html': {size: 9142, hash: 'e938630c58e6d16e2f0d10be459284aa5a747ff674fdcba3ac705421333ab46b', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
+    'index.csr.html': {size: 67667, hash: 'df4101d9b60a5c836ba2a6b57c3e3bf761424afd14b7eb1fcbce5b5a04b3b43a', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
+    'index.server.html': {size: 9142, hash: '89afbf7b09e75e608be60a6e301e273813faf09fc6089522decfc8784955b455', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
     'styles-FPDJAUOZ.css': {size: 110174, hash: 'iUxOX/xcFuo', text: () => import('./assets-chunks/styles-FPDJAUOZ_css.mjs').then(m => m.default)}
   },
 };
