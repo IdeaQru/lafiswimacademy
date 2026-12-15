@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["src/app/pages/dashboard/dashboard.scss"],
-  "sourcesContent": [".dashboard-main {\r\n  margin-left: 260px;\r\n  margin-top: 70px;\r\n  min-height: calc(100vh - 70px);\r\n  background: linear-gradient(135deg, #f5f7fa 0%, #e8eef3 100%);\r\n  padding: 30px;\r\n  transition: margin-left 0.3s ease;\r\n\r\n  // Mobile: no margin-left (sidebar hidden)\r\n  @media (max-width: 1024px) {\r\n    margin-left: 0;\r\n    padding: 20px;\r\n  }\r\n\r\n  @media (max-width: 768px) {\r\n    margin-top: 60px;\r\n    padding: 15px;\r\n  }\r\n\r\n  .dashboard-container {\r\n    max-width: 1400px;\r\n    margin: 0 auto;\r\n  }\r\n}\r\n"],
-  "mappings": ";AAAA,CAAA;AACE,eAAA;AACA,cAAA;AACA,cAAA,KAAA,MAAA,EAAA;AACA;IAAA;MAAA,MAAA;MAAA,QAAA,EAAA;MAAA,QAAA;AACA,WAAA;AACA,cAAA,YAAA,KAAA;;AAGA,OAAA,CAAA,SAAA,EAAA;AATF,GAAA;AAUI,iBAAA;AACA,aAAA;;;AAGF,OAAA,CAAA,SAAA,EAAA;AAdF,GAAA;AAeI,gBAAA;AACA,aAAA;;;AAGF,CAnBF,eAmBE,CAAA;AACE,aAAA;AACA,UAAA,EAAA;;",
-  "names": []
-}
