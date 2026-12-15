@@ -594,6 +594,7 @@ exports.getCoachReport = async (req, res) => {
           totalSessions: 0,
           completedSessions: 0,
           cancelledSessions: 0,
+          rescheduledSessions: 0,
           upcomingSessions: 0,
           totalStudents: new Set(),
           sessions: []
@@ -610,6 +611,7 @@ exports.getCoachReport = async (req, res) => {
       const statusLower = schedule.status?.toLowerCase() || '';
       if (['completed', 'selesai'].includes(statusLower)) coachData.completedSessions++;
       else if (['cancelled', 'batal'].includes(statusLower)) coachData.cancelledSessions++;
+      else if (statusLower === 'rescheduled') coachData.rescheduledSessions++;
       else if (['scheduled', 'pending', 'active'].includes(statusLower)) coachData.upcomingSessions++;
 
       students.forEach(s => coachData.totalStudents.add(s._id));
@@ -636,6 +638,7 @@ exports.getCoachReport = async (req, res) => {
       totalSessions: coach.totalSessions,
       completedSessions: coach.completedSessions,
       cancelledSessions: coach.cancelledSessions,
+      rescheduledSessions: coach.rescheduledSessions,
       upcomingSessions: coach.upcomingSessions,
       totalStudents: coach.totalStudents.size,
       sessions: coach.sessions

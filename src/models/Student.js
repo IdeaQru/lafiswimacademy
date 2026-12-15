@@ -62,16 +62,16 @@ const studentSchema = new mongoose.Schema({
     // required: [true, 'sessions is required']
   },
 
-  // ==================== PROGRAM INFO ====================
+  // ==================== PROGRAM INFO (DINAMIS DARI ClassProgram) ====================
   programType: {
     type: String,
-    enum: ['private', 'semiPrivate', 'group'],
+    trim: true,
     required: [true, 'Program type is required'],
     index: true
   },
   programCategory: {
     type: String,
-    enum: ['Aquatike', 'Beginner', 'Teen & Adult', 'Therapy', 'Preschool'],
+    trim: true,
     required: [true, 'Program category is required'],
     index: true
   },

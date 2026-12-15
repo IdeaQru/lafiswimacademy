@@ -117,6 +117,7 @@ app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
 app.use('/api/evaluations', require('./routes/evaluationRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
+app.use('/api/classes', require('./routes/classProgramRoutes'));
 
 // =====================================
 // SERVE ANGULAR FRONTEND

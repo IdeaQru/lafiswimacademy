@@ -282,7 +282,8 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
           programCategory,
           total: 0,
           completed: 0,
-          cancelled: 0
+          cancelled: 0,
+          rescheduled: 0
         };
       }
       
@@ -319,32 +320,37 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
       // ✅ ATTENDANCE-BASED COUNTING LOGIC
       let resultStatus = '';
 
-      if (schedule.status === 'cancelled' || schedule.status === 'rescheduled') {
-        // 1. Schedule cancelled by system
+      if (schedule.status === 'rescheduled') {
+        // 1. Rescheduled - satu-satunya yang dihitung sebagai Bensin
+        coachMap[coachKey].scheduleTypeStats[typeKey].rescheduled++;
+        resultStatus = 'RESCHEDULED (bensin)';
+      }
+      else if (schedule.status === 'cancelled') {
+        // 2. Schedule cancelled by system (bukan bensin)
         coachMap[coachKey].scheduleTypeStats[typeKey].cancelled++;
         resultStatus = 'CANCELLED (schedule status)';
       } 
       else if (new Date(schedule.date) > new Date()) {
-        // 2. Future schedule - skip counting (don't count as completed or cancelled)
+        // 3. Future schedule - skip counting (don't count as completed, cancelled, or rescheduled)
         resultStatus = 'UPCOMING (future - skip count)';
       }
       else if (sessionEvaluations.length === 0) {
-        // 3. No evaluation yet - default cancelled
+        // 4. No evaluation yet - default cancelled (bukan bensin)
         coachMap[coachKey].scheduleTypeStats[typeKey].cancelled++;
         resultStatus = 'CANCELLED (no evaluation)';
       }
       else if (hasHadir) {
-        // 4. At least one student present - COMPLETED
+        // 5. At least one student present - COMPLETED
         coachMap[coachKey].scheduleTypeStats[typeKey].completed++;
         resultStatus = 'COMPLETED (has attendance)';
       } 
       else if (hasCancelled) {
-        // 5. All students absent (sakit/izin/tidak hadir) - CANCELLED
+        // 6. All students absent (sakit/izin/tidak hadir) - CANCELLED (bukan bensin)
         coachMap[coachKey].scheduleTypeStats[typeKey].cancelled++;
         resultStatus = 'CANCELLED (all absent)';
       }
       else {
-        // 6. Fallback to schedule status
+        // 7. Fallback to schedule status
         if (schedule.status === 'completed') {
           coachMap[coachKey].scheduleTypeStats[typeKey].completed++;
           resultStatus = 'COMPLETED (fallback)';
@@ -355,7 +361,7 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
       }
 
       console.log(`      ✅ RESULT: ${resultStatus}`);
-      console.log(`      → Stats: Total=${coachMap[coachKey].scheduleTypeStats[typeKey].total}, Completed=${coachMap[coachKey].scheduleTypeStats[typeKey].completed}, Cancelled=${coachMap[coachKey].scheduleTypeStats[typeKey].cancelled}`);
+      console.log(`      → Stats: Total=${coachMap[coachKey].scheduleTypeStats[typeKey].total}, Completed=${coachMap[coachKey].scheduleTypeStats[typeKey].completed}, Cancelled=${coachMap[coachKey].scheduleTypeStats[typeKey].cancelled}, Bensin(Rescheduled)=${coachMap[coachKey].scheduleTypeStats[typeKey].rescheduled}`);
 
       const students = schedule.students || [];
 
@@ -384,7 +390,7 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
       console.log(`\n${coach.name} (${coach.coachId}):`);
       Object.entries(coach.scheduleTypeStats).forEach(([typeKey, stat]) => {
         console.log(`  ${typeKey}:`);
-        console.log(`    Total: ${stat.total}, Completed: ${stat.completed}, Cancelled: ${stat.cancelled}`);
+        console.log(`    Total: ${stat.total}, Completed: ${stat.completed}, Cancelled: ${stat.cancelled}, Bensin(Rescheduled): ${stat.rescheduled}`);
       });
     });
 
@@ -392,9 +398,9 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
     const coaches = Object.values(coachMap).map(coach => {
       // ✅ AGGREGATE SCHEDULE TYPE STATS - Group by schedule type only (Private, Semi-Private, Group)
       const aggregatedByType = {
-        'Private': { total: 0, completed: 0, cancelled: 0 },
-        'Semi-Private': { total: 0, completed: 0, cancelled: 0 },
-        'Group': { total: 0, completed: 0, cancelled: 0 }
+        'Private': { total: 0, completed: 0, cancelled: 0, rescheduled: 0 },
+        'Semi-Private': { total: 0, completed: 0, cancelled: 0, rescheduled: 0 },
+        'Group': { total: 0, completed: 0, cancelled: 0, rescheduled: 0 }
       };
 
       // Aggregate all categories into their schedule types
@@ -412,6 +418,7 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
         aggregatedByType[typeLabel].total += stat.total;
         aggregatedByType[typeLabel].completed += stat.completed;
         aggregatedByType[typeLabel].cancelled += stat.cancelled;
+        aggregatedByType[typeLabel].rescheduled += stat.rescheduled || 0;
       });
 
       // Convert aggregated data to array format for PDF rendering
@@ -425,7 +432,7 @@ async function getCoachExportData(startDate, endDate, coachId = null, userRole =
       console.log(`      Before aggregation: ${Object.keys(coach.scheduleTypeStats).length} categories`);
       console.log(`      After aggregation: ${simpleStats.length} schedule types`);
       simpleStats.forEach(s => {
-        console.log(`         ${s.type}: Total=${s.total}, Selesai=${s.completed}, Bensin=${s.cancelled}`);
+        console.log(`         ${s.type}: Total=${s.total}, Selesai=${s.completed}, Batal=${s.cancelled}, Bensin=${s.rescheduled}`);
       });
 
       return {
@@ -569,10 +576,10 @@ async function renderCoachFrontPage(doc, coaches, startDate, endDate, margins) {
       .text(`ID: ${coach.id || coach.coachId || '-'}`, 70, y + 28);
 
     // Get statistics by schedule type
-    const privateStats = coach.scheduleTypeStats?.find(s => s.type === 'Private') || { total: 0, completed: 0, cancelled: 0 };
-    const semiPrivateStats = coach.scheduleTypeStats?.find(s => s.type === 'Semi-Private') || { total: 0, completed: 0, cancelled: 0 };
-    const groupStats = coach.scheduleTypeStats?.find(s => s.type === 'Group') || { total: 0, completed: 0, cancelled: 0 };
-    const totalCancelled = (privateStats.cancelled || 0) + (semiPrivateStats.cancelled || 0) + (groupStats.cancelled || 0);
+    const privateStats = coach.scheduleTypeStats?.find(s => s.type === 'Private') || { total: 0, completed: 0, cancelled: 0, rescheduled: 0 };
+    const semiPrivateStats = coach.scheduleTypeStats?.find(s => s.type === 'Semi-Private') || { total: 0, completed: 0, cancelled: 0, rescheduled: 0 };
+    const groupStats = coach.scheduleTypeStats?.find(s => s.type === 'Group') || { total: 0, completed: 0, cancelled: 0, rescheduled: 0 };
+    const totalBensin = (privateStats.rescheduled || 0) + (semiPrivateStats.rescheduled || 0) + (groupStats.rescheduled || 0);
 
     // Statistics grid
     const startX = 70;
@@ -598,11 +605,11 @@ async function renderCoachFrontPage(doc, coaches, startDate, endDate, margins) {
       .text('Group', startX + colWidth * 2 + 5, startY + 5)
       .fontSize(14).text((groupStats.total || 0).toString(), startX + colWidth * 2 + 5, startY + 15);
 
-    // Bensin (Cancelled)
+    // Bensin (Rescheduled)
     doc.rect(startX + colWidth * 3, startY, colWidth - 10, rowHeight).fill('#fee2e2');
     doc.fillColor('#dc2626').fontSize(8).font('Helvetica-Bold')
       .text('Bensin', startX + colWidth * 3 + 5, startY + 5)
-      .fontSize(14).text(totalCancelled.toString(), startX + colWidth * 3 + 5, startY + 15);
+      .fontSize(14).text(totalBensin.toString(), startX + colWidth * 3 + 5, startY + 15);
 
     y += 95;
   });
@@ -610,7 +617,7 @@ async function renderCoachFrontPage(doc, coaches, startDate, endDate, margins) {
   // Add footer note
   y = doc.page.height - margins.bottom - 30;
   doc.fillColor('#94a3b8').fontSize(7).font('Helvetica')
-    .text('* Bensin = Jumlah sesi yang dibatalkan oleh siswa pada hari H atau H-3', 50, y, { width: doc.page.width - 100, align: 'center' });
+    .text('* Bensin = Jumlah sesi yang dijadwalkan ulang (Reschedule)', 50, y, { width: doc.page.width - 100, align: 'center' });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════
@@ -853,7 +860,8 @@ async function renderCoachPDF(doc, coaches, margins) {
         .text('Schedule Type', 60, y + 3, { width: 200 })
         .text('Total', 265, y + 3, { width: 35 })
         .text('Selesai', 305, y + 3, { width: 35 })
-        .text('Bensin', 345, y + 3, { width: 35 });
+        .text('Batal', 345, y + 3, { width: 35 })
+        .text('Bensin', 385, y + 3, { width: 35 });
       y += 16;
 
       // Stats rows
@@ -864,7 +872,8 @@ async function renderCoachPDF(doc, coaches, margins) {
           .text(stat.type, 60, y + 2, { width: 200 })
           .text(stat.total.toString(), 265, y + 2, { width: 35 })
           .text(stat.completed.toString(), 305, y + 2, { width: 35 })
-          .text(stat.cancelled.toString(), 345, y + 2, { width: 35 });
+          .text(stat.cancelled.toString(), 345, y + 2, { width: 35 })
+          .text((stat.rescheduled || 0).toString(), 385, y + 2, { width: 35 });
         y += 12;
       });
 
@@ -872,15 +881,17 @@ async function renderCoachPDF(doc, coaches, margins) {
       const grandTotal = coach.scheduleTypeStats.reduce((sum, stat) => ({
         total: sum.total + stat.total,
         completed: sum.completed + stat.completed,
-        cancelled: sum.cancelled + stat.cancelled
-      }), { total: 0, completed: 0, cancelled: 0 });
+        cancelled: sum.cancelled + stat.cancelled,
+        rescheduled: sum.rescheduled + (stat.rescheduled || 0)
+      }), { total: 0, completed: 0, cancelled: 0, rescheduled: 0 });
 
       doc.rect(50, y, doc.page.width - 100, 14).fill('#10b981');
       doc.fillColor('#fff').fontSize(6).font('Helvetica-Bold')
         .text('TOTAL', 60, y + 3, { width: 200 })
         .text(grandTotal.total.toString(), 265, y + 3, { width: 35 })
         .text(grandTotal.completed.toString(), 305, y + 3, { width: 35 })
-        .text(grandTotal.cancelled.toString(), 345, y + 3, { width: 35 });
+        .text(grandTotal.cancelled.toString(), 345, y + 3, { width: 35 })
+        .text(grandTotal.rescheduled.toString(), 385, y + 3, { width: 35 });
       y += 20;
     }
 
@@ -1371,10 +1382,11 @@ async function exportToExcelBeautiful(res, title, data, reportType) {
       const summarySheet = workbook.addWorksheet('Ringkasan Schedule Type');
       summarySheet.columns = [
         { header: 'Pelatih', key: 'name', width: 20 },
-        { header: 'Schedule Type (Kategori)', key: 'typeKey', width: 30 },
+        { header: 'Schedule Type', key: 'type', width: 30 },
         { header: 'Total', key: 'total', width: 10 },
         { header: 'Selesai', key: 'completed', width: 10 },
-        { header: 'Batal', key: 'cancelled', width: 10 }
+        { header: 'Batal', key: 'cancelled', width: 10 },
+        { header: 'Bensin', key: 'rescheduled', width: 10 }
       ];
       summarySheet.getRow(1).eachCell(cell => cell.style = headerStyle);
 
@@ -1382,10 +1394,11 @@ async function exportToExcelBeautiful(res, title, data, reportType) {
         coach.scheduleTypeStats.forEach((stat, idx) => {
           summarySheet.addRow({
             name: idx === 0 ? coach.name : '',
-            typeKey: stat.typeKey,
+            type: stat.type,
             total: stat.total,
             completed: stat.completed,
-            cancelled: stat.cancelled
+            cancelled: stat.cancelled,
+            rescheduled: stat.rescheduled || 0
           });
         });
         summarySheet.addRow({});

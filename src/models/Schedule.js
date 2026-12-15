@@ -142,15 +142,11 @@ const scheduleSchema = new mongoose.Schema({
     }
   ],
 
-  // ==================== PROGRAM ====================
+  // ==================== PROGRAM (DINAMIS DARI ClassProgram) ====================
   program: {
     type: String,
+    trim: true,
     required: [true, 'Program is required'],
-    enum: [
-       'Private Training',
-      'Semi Private Training',
-      'Group Class'
-    ],
     index: true
   },
 

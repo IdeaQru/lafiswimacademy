@@ -664,6 +664,9 @@ exports.updateScheduleStatus = async (req, res) => {
     if (['completed', 'cancelled'].includes(status)) {
       updateData.archivedAt = new Date();
       updateData.archivedReason = status;
+    } else {
+      updateData.archivedAt = null;
+      updateData.archivedReason = null;
     }
 
     const schedule = await Schedule.findByIdAndUpdate(
