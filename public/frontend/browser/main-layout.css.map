@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["src/app/layouts/main-layout/main-layout.scss"],
-  "sourcesContent": [".main-content {\r\n  margin-top: 80px; // Height of navbar\r\n  min-height: calc(100vh - 80px);\r\n  \r\n  @media (max-width: 768px) {\r\n    margin-top: 70px;\r\n    min-height: calc(100vh - 70px);\r\n  }\r\n}\r\n"],
-  "mappings": ";AAAA,CAAA;AACE,cAAA;AACA,cAAA,KAAA,MAAA,EAAA;;AAEA,OAAA,CAAA,SAAA,EAAA;AAJF,GAAA;AAKI,gBAAA;AACA,gBAAA,KAAA,MAAA,EAAA;;;",
-  "names": []
-}
