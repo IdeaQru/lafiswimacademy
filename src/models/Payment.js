@@ -46,8 +46,6 @@ const paymentSchema = new mongoose.Schema({
 });
 
 // ==================== INDEXES ====================
-paymentSchema.index({ studentId: 1 });
-paymentSchema.index({ paymentDate: 1 });
 paymentSchema.index({ studentId: 1, paymentDate: 1 });
 paymentSchema.index({ createdAt: -1 });
 

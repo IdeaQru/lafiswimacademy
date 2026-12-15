@@ -81,8 +81,6 @@ const newsSchema = new mongoose.Schema({
 });
 
 // Indexes for better query performance
-newsSchema.index({ newsId: 1 });
-newsSchema.index({ slug: 1 });
 newsSchema.index({ status: 1 });
 newsSchema.index({ category: 1 });
 newsSchema.index({ publishDate: -1 });

@@ -152,18 +152,8 @@ const studentSchema = new mongoose.Schema({
 });
 
 // ==================== INDEXES ====================
-studentSchema.index({ studentId: 1 });
-studentSchema.index({ fullName: 1 });
-studentSchema.index({ phone: 1 });
-studentSchema.index({ registrationDate: 1 });
-studentSchema.index({ status: 1 });
-studentSchema.index({ paymentStatus: 1 });
-studentSchema.index({ programType: 1 });
-studentSchema.index({ programCategory: 1 });
-studentSchema.index({ trainingDay: 1 });
 studentSchema.index({ gender: 1 });
 studentSchema.index({ age: 1 });
-studentSchema.index({ totalTrainingSessions: 1 });
 
 // Compound indexes
 studentSchema.index({ status: 1, paymentStatus: 1 });

@@ -38,8 +38,7 @@ const classProgramSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Code kelas wajib diisi'],
     unique: true,
-    trim: true,
-    index: true
+    trim: true
   },
   name: {
     type: String,

@@ -108,8 +108,6 @@ const coachSchema = new mongoose.Schema({
 });
 
 // Indexes
-coachSchema.index({ coachId: 1 });
-coachSchema.index({ email: 1 });
 coachSchema.index({ status: 1 });
 coachSchema.index({ fullName: 'text' });
 

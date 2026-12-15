@@ -76,7 +76,6 @@ const trainingEvaluationSchema = new mongoose.Schema({
 trainingEvaluationSchema.index({ scheduleId: 1, studentId: 1 }, { unique: true });
 trainingEvaluationSchema.index({ studentId: 1, trainingDate: -1 });
 trainingEvaluationSchema.index({ coachIds: 1, trainingDate: -1 });
-trainingEvaluationSchema.index({ scheduleId: 1 });
 
 // ==================== INSTANCE METHODS ====================
 

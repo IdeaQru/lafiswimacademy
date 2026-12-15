@@ -281,8 +281,6 @@ const scheduleSchema = new mongoose.Schema({
 scheduleSchema.index({ studentId: 1, date: -1 });
 scheduleSchema.index({ coachId: 1, date: -1 });
 scheduleSchema.index({ date: 1, status: 1 });
-scheduleSchema.index({ status: 1 });
-scheduleSchema.index({ scheduleType: 1 });
 
 // ✅ Compound index untuk query archived
 scheduleSchema.index({ status: 1, archivedAt: 1 }, { name: 'status_archived_index' });

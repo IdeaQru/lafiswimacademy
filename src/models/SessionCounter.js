@@ -6,8 +6,7 @@ const sessionCounterSchema = new mongoose.Schema({
   studentId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Student',
-    required: [true, 'Student ID is required'],
-    index: true
+    required: [true, 'Student ID is required']
   },
 
   lastResetDate: {

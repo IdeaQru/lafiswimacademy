@@ -48,8 +48,7 @@ const messageSchema = new mongoose.Schema({
   // Field untuk auto-delete setelah 24 jam
   expireAt: {
     type: Date,
-    default: () => new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 jam dari sekarang
-    index: { expires: 0 } // TTL Index - hapus saat expireAt tercapai
+    default: () => new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 jam dari sekarang
   }
 }, {
   timestamps: true,

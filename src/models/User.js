@@ -15,7 +15,6 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true,
     lowercase: true,
-    sparse: true, // ← Allow null but unique if present
     match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
   },
   password: {
@@ -57,7 +56,6 @@ const userSchema = new mongoose.Schema({
 });
 
 // ==================== INDEXES ====================
-userSchema.index({ username: 1 }, { unique: true });
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
 
 // ==================== PRE-SAVE HOOK ====================
