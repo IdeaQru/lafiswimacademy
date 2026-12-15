@@ -27,7 +27,7 @@ export default {
     "chunk-ZEOML7JY.js"
   ],
   "src/app/pages/sidebar/reports/reports.ts": [
-    "chunk-AIKSIKF5.js",
+    "chunk-G56AMM3L.js",
     "chunk-BM7JHERH.js",
     "chunk-ZEOML7JY.js"
   ],
@@ -71,8 +71,8 @@ export default {
   ]
 },
   assets: {
-    'index.csr.html': {size: 67667, hash: '68f578aedfce6966a8c483c88a483e547bc5fb58fbb05a4803a1a8a9c9a5ca89', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
-    'index.server.html': {size: 9142, hash: '88d824b3bce4f6c72044db05adf0719b43049d44a2a831e04e83b1d918404cf4', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
+    'index.csr.html': {size: 67667, hash: 'ae93093d2b6f26e47777104b6970ad1478d7931ecb313c17d214848a44fcbf68', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
+    'index.server.html': {size: 9142, hash: 'e938630c58e6d16e2f0d10be459284aa5a747ff674fdcba3ac705421333ab46b', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
     'styles-FPDJAUOZ.css': {size: 110174, hash: 'iUxOX/xcFuo', text: () => import('./assets-chunks/styles-FPDJAUOZ_css.mjs').then(m => m.default)}
   },
 };
