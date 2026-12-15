@@ -581,6 +581,7 @@ exports.getCoachReport = async (req, res) => {
             totalSessions: 0,
             completedSessions: 0,
             cancelledSessions: 0,
+            rescheduledSessions: 0,
             upcomingSessions: 0,
             totalStudents: new Set(),
             sessions: []
@@ -591,6 +592,7 @@ exports.getCoachReport = async (req, res) => {
 
         if (schedule.status === 'completed') coachMap[coachKey].completedSessions++;
         else if (schedule.status === 'cancelled') coachMap[coachKey].cancelledSessions++;
+        else if (schedule.status === 'rescheduled') coachMap[coachKey].rescheduledSessions++;
         else if (new Date(schedule.date) > new Date()) coachMap[coachKey].upcomingSessions++;
 
         const scheduleEvaluations = evaluationMap[schedule._id.toString()] || [];
@@ -625,6 +627,7 @@ exports.getCoachReport = async (req, res) => {
       totalSessions: coach.totalSessions,
       completedSessions: coach.completedSessions,
       cancelledSessions: coach.cancelledSessions,
+      rescheduledSessions: coach.rescheduledSessions,
       upcomingSessions: coach.upcomingSessions,
       totalStudents: coach.totalStudents.size,
       sessions: coach.sessions
