@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/environments/environment.ts"],
+  "sourcesContent": ["export const environment = {\r\n  production: false,\r\n  apiUrl: 'http://localhost:3000/api',\r\n  frontendUrl: 'http://localhost:4200',\r\n  waApiKey: 'lafi_swimming_wa_2025_secret_key'\r\n};\r\n"],
+  "mappings": ";;;AAAO,IAAM,cAAc;EACzB,YAAY;EACZ,QAAQ;EACR,aAAa;EACb,UAAU;;",
+  "names": []
+}

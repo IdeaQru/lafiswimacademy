@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/layouts/dashboardlayout/dashboardlayout.scss"],
+  "sourcesContent": [".dashboard-layout {\r\n  min-height: 100vh;\r\n  background: #f5f7fa;\r\n}\r\n\r\n.dashboard-container {\r\n  display: flex;\r\n  padding-top: 70px; // Height of dashboard nav\r\n}\r\n\r\n.dashboard-content {\r\n  flex: 1;\r\n  padding: 30px;\r\n  margin-left: 250px; // Width of sidebar\r\n  min-height: calc(100vh - 70px);\r\n\r\n  @media (max-width: 968px) {\r\n    margin-left: 0;\r\n    padding: 20px;\r\n  }\r\n}\r\n"],
+  "mappings": ";AAAA,CAAA;AACE,cAAA;AACA,cAAA;;AAGF,CAAA;AACE,WAAA;AACA,eAAA;;AAGF,CAAA;AACE,QAAA;AACA,WAAA;AACA,eAAA;AACA,cAAA,KAAA,MAAA,EAAA;;AAEA,OAAA,CAAA,SAAA,EAAA;AANF,GAAA;AAOI,iBAAA;AACA,aAAA;;;",
+  "names": []
+}
