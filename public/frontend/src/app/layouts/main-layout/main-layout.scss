@@ -1,9 +1,0 @@
-.main-content {
-  margin-top: 80px; // Height of navbar
-  min-height: calc(100vh - 80px);
-  
-  @media (max-width: 768px) {
-    margin-top: 70px;
-    min-height: calc(100vh - 70px);
-  }
-}
