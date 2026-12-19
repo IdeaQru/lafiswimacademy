@@ -13,7 +13,8 @@
     "pm2:logs": "pm2 logs lafi-backend",
     "pm2:monit": "pm2 monit",
     "seed": "node src/scripts/seed-users.js",
-    "create-admin": "node src/scripts/create-admin.js"
+    "create-admin": "node src/scripts/create-admin.js",
+    "backfill-evaluations": "node src/scripts/backfill-completed-evaluations.js"
   },
   "keywords": [
     "swimming",

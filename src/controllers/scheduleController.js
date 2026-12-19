@@ -4,6 +4,7 @@ const Schedule = require('../models/Schedule');
 const whatsappService = require('../services/whatsappService');
 const { isNotifiable } = require('../helpers/scheduleGuard');
 const recapService = require('../services/recapService');
+const { syncOnStatusChange } = require('../services/scheduleEvaluationSync');
 
 // ==================== DATE HELPERS ====================
 
@@ -475,6 +476,9 @@ exports.createSchedule = async (req, res) => {
 
     console.log('✅ Schedule created and populated');
 
+    // ✅ Jadwal langsung dibuat berstatus Selesai -> siswa tercatat Hadir di laporan
+    await syncOnStatusChange(schedule, null, schedule.status, req.user?._id);
+
     const transformed = transformSchedule(schedule.toObject());
 
     // Send WhatsApp notification
@@ -569,6 +573,9 @@ exports.updateSchedule = async (req, res) => {
 
     updateData.updatedAt = Date.now();
 
+    // Status sebelum diubah (untuk sinkronisasi evaluasi laporan siswa)
+    const previous = await Schedule.findById(req.params.id).select('status').lean();
+
     // ✅ Jadwal dipulihkan ke 'scheduled' -> bersihkan penanda archive
     // (guard WhatsApp mengecek status DAN archivedAt)
     if (updateData.status === 'scheduled') {
@@ -588,6 +595,11 @@ exports.updateSchedule = async (req, res) => {
 
     if (!schedule) {
       return res.status(404).json({ success: false, message: 'Schedule not found' });
+    }
+
+    // ✅ Status berubah ke/dari Selesai -> sinkronkan evaluasi (laporan siswa)
+    if (previous && updateData.status) {
+      await syncOnStatusChange(schedule, previous.status, schedule.status, req.user?._id);
     }
 
     const transformed = transformSchedule(schedule.toObject());
@@ -670,6 +682,9 @@ exports.updateScheduleStatus = async (req, res) => {
 
     const updateData = { status, updatedAt: Date.now() };
 
+    // Status sebelum diubah (untuk sinkronisasi evaluasi laporan siswa)
+    const previous = await Schedule.findById(req.params.id).select('status').lean();
+
     if (['completed', 'cancelled'].includes(status)) {
       updateData.archivedAt = new Date();
       updateData.archivedReason = status;
@@ -690,6 +705,11 @@ exports.updateScheduleStatus = async (req, res) => {
 
     if (!schedule) {
       return res.status(404).json({ success: false, message: 'Schedule not found' });
+    }
+
+    // ✅ Selesai -> siswa tercatat Hadir di laporan; keluar dari Selesai -> evaluasi otomatis dihapus
+    if (previous) {
+      await syncOnStatusChange(schedule, previous.status, schedule.status, req.user?._id);
     }
 
     const transformed = transformSchedule(schedule.toObject());

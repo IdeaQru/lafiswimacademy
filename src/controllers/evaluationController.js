@@ -170,6 +170,7 @@ exports.bulkCreateEvaluation = async (req, res) => {
 
           // Update attendance & training date
           evaluation.attendance = evalItem.attendance;
+          evaluation.source = 'coach'; // ✅ sejak disimpan pelatih, bukan lagi evaluasi otomatis
           evaluation.trainingDate = trainingDate || schedule.date;
           evaluation.updatedBy = req.user?._id;
 
@@ -201,6 +202,7 @@ exports.bulkCreateEvaluation = async (req, res) => {
             coachIds: scheduleCoachIds,
             trainingDate: trainingDate || schedule.date,
             attendance: evalItem.attendance,
+            source: 'coach',
             notes: `[${coachObject.fullName}]: ${evalItem.notes || ''}`,
             coachNotes: [{
               coachId: new mongoose.Types.ObjectId(actualCoachObjectId),

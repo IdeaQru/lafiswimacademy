@@ -57,6 +57,16 @@ const trainingEvaluationSchema = new mongoose.Schema({
     }
   }],
 
+  // ==================== SOURCE ====================
+  // 'auto'  = dibuat otomatis saat status jadwal diubah ke Selesai (Hadir)
+  // 'coach' = diisi/diedit pelatih (default; juga untuk data lama yang tidak punya field ini)
+  source: {
+    type: String,
+    enum: ['coach', 'auto'],
+    default: 'coach',
+    index: true
+  },
+
   // ==================== TRACKING ====================
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
