@@ -7,6 +7,7 @@ const Schedule = require('../models/Schedule');
 const TrainingEvaluation = require('../models/TrainingEvaluation');
 const Payment = require('../models/Payment');
 const reportHelper = require('../helpers/reportHelper');
+const { parseDateRangeBounds } = require('../helpers/reportBranding');
 // ✅ ADD THESE IMPORTS AT THE TOP
 const whatsappService = require('../services/whatsappService');
 
@@ -109,11 +110,9 @@ exports.getStudentIndividualReport = async (req, res) => {
 
     // Get evaluations
     const evalFilter = { studentId: studentObjectId };
-    if (startDate && endDate) {
-      evalFilter.trainingDate = {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate)
-      };
+    const evalDateBounds = parseDateRangeBounds(startDate, endDate);
+    if (evalDateBounds) {
+      evalFilter.trainingDate = evalDateBounds;
     }
 
     const evaluations = await TrainingEvaluation.find(evalFilter)
@@ -183,18 +182,29 @@ exports.getStudentIndividualReport = async (req, res) => {
     console.log(`📂 ${Object.keys(typeStats).length} program types`);
 
     // Format history
-    const history = evaluations.map(ev => ({
-      _id: ev._id.toString(),
-      date: ev.trainingDate,
-      program: ev.scheduleId?.program || '-',
-      programType: ev.scheduleId?.programType || '-',
-      programCategory: ev.scheduleId?.programCategory || '-',
-      time: `${ev.scheduleId?.startTime || '??'} - ${ev.scheduleId?.endTime || '??'}`,
-      location: ev.scheduleId?.location || '-',
-      coaches: (ev.coachIds || []).map(c => c.fullName).join(', ') || '-',
-      attendance: ev.attendance,
-      notes: ev.notes || '-'
-    }));
+    const history = evaluations.map(ev => {
+      const coachList = ev.coachIds || [];
+      const coachNamesStr = coachList.map(c => c.fullName).filter(Boolean).join(', ') || '-';
+      const coachSpecsStr = coachList
+        .map(c => Array.isArray(c.specialization) ? c.specialization.join(', ') : (c.specialization || ''))
+        .filter(Boolean)
+        .join(', ');
+
+      return {
+        _id: ev._id.toString(),
+        date: ev.trainingDate,
+        program: ev.scheduleId?.program || '-',
+        programType: ev.scheduleId?.programType || '-',
+        programCategory: ev.scheduleId?.programCategory || '-',
+        time: `${ev.scheduleId?.startTime || '??'} - ${ev.scheduleId?.endTime || '??'}`,
+        location: ev.scheduleId?.location || '-',
+        coaches: coachNamesStr,
+        coachName: coachNamesStr,
+        coachSpecialization: coachSpecsStr,
+        attendance: ev.attendance,
+        notes: ev.notes || '-'
+      };
+    });
 
     console.log('\n' + '='.repeat(100));
     console.log('✅ [STUDENT REPORT] COMPLETE');
@@ -281,11 +291,9 @@ exports.getStudentsListWithStats = async (req, res) => {
 
     // Get evaluations for date range
     const evalFilter = {};
-    if (startDate && endDate) {
-      evalFilter.trainingDate = {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate)
-      };
+    const listDateBounds = parseDateRangeBounds(startDate, endDate);
+    if (listDateBounds) {
+      evalFilter.trainingDate = listDateBounds;
     }
 
     const TrainingEvaluation = require('../models/TrainingEvaluation');
@@ -899,7 +907,7 @@ exports.exportReport = async (req, res) => {
 
         const reportTitle = filterCoachId
           ? `Laporan Pelatih - ${exportData.coaches[0].name}`
-          : `Laporan Semua Pelatih - ${new Date(startDate).toLocaleDateString('id-ID')} s/d ${new Date(endDate).toLocaleDateString('id-ID')}`;
+          : 'Laporan Semua Pelatih';
 
         // Generate export file
         if (format === 'pdf') {
@@ -918,7 +926,9 @@ exports.exportReport = async (req, res) => {
             res,
             reportTitle,
             exportData,
-            'coach'
+            'coach',
+            startDate,
+            endDate
           );
         }
 
@@ -994,7 +1004,9 @@ exports.exportReport = async (req, res) => {
             res,
             reportTitle,
             exportData,
-            'student-individual'
+            'student-individual',
+            startDate || 'Semua',
+            endDate || 'Semua'
           );
         }
 
@@ -1065,11 +1077,7 @@ exports.exportReport = async (req, res) => {
         console.log(`   ✅ Found ${exportData.payments.length} payment(s)`);
         console.log(`   💵 Total Revenue: Rp ${exportData.totalRevenue.toLocaleString('id-ID')}`);
 
-        const dateRange = startDate && endDate
-          ? `${new Date(startDate).toLocaleDateString('id-ID')} s/d ${new Date(endDate).toLocaleDateString('id-ID')}`
-          : new Date().toLocaleDateString('id-ID');
-
-        const reportTitle = `Laporan Keuangan - ${dateRange}`;
+        const reportTitle = 'Laporan Keuangan';
 
         // Generate export file
         if (format === 'pdf') {
@@ -1088,7 +1096,9 @@ exports.exportReport = async (req, res) => {
             res,
             reportTitle,
             exportData,
-            'financial'
+            'financial',
+            startDate || 'Semua',
+            endDate || 'Semua'
           );
         }
 
