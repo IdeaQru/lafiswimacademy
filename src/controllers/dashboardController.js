@@ -4,6 +4,7 @@ const Student = require('../models/Student');
 const Coach = require('../models/Coach');
 const Payment = require('../models/Payment');
 const Schedule = require('../models/Schedule');
+const { LOW_SESSION_THRESHOLD, findLowSessionStudents } = require('../helpers/sessionQuota');
 
 /**
  * ✅ Get dashboard statistics dengan debugging
@@ -56,6 +57,16 @@ exports.getDashboardStats = async (req, res) => {
       : 0;
 
     console.log(`   Growth: ${studentGrowth}%`);
+
+    // ==================== SESSION QUOTA (SISA SESI HAMPIR HABIS) ====================
+    // Hanya siswa Aktif; "habis" = sisa <= 0, "hampir habis" = sisa 1..threshold
+    const lowSessionList = await findLowSessionStudents({ status: 'Aktif' });
+    const lowSessionStudents = {
+      threshold: LOW_SESSION_THRESHOLD,
+      count: lowSessionList.length,
+      exhausted: lowSessionList.filter(q => q.remaining <= 0).length
+    };
+    console.log(`   Low session students: ${lowSessionStudents.count} (exhausted: ${lowSessionStudents.exhausted})`);
 
     // ==================== COACHES ====================
     console.log('\n👨‍🏫 COACHES STATS');
@@ -140,6 +151,7 @@ exports.getDashboardStats = async (req, res) => {
       monthlyRevenue,
       revenueGrowth,
       studentGrowth,
+      lowSessionStudents,
       recentActivities,
       // ✅ Add debug info
       _debug: {

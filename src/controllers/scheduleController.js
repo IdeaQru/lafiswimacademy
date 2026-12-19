@@ -2,6 +2,7 @@
 
 const Schedule = require('../models/Schedule');
 const whatsappService = require('../services/whatsappService');
+const { isNotifiable } = require('../helpers/scheduleGuard');
 const recapService = require('../services/recapService');
 
 // ==================== DATE HELPERS ====================
@@ -477,7 +478,8 @@ exports.createSchedule = async (req, res) => {
     const transformed = transformSchedule(schedule.toObject());
 
     // Send WhatsApp notification
-    if (schedule.reminderEnabled && whatsappService.isReady()) {
+    // ✅ Jadwal archive/selesai/dibatalkan tidak dikirimi WA
+    if (schedule.reminderEnabled && isNotifiable(schedule) && whatsappService.isReady()) {
       try {
         const fullSchedule = await Schedule.findById(schedule._id)
           .populate('studentId', '_id fullName shortName')   // ✅
@@ -566,6 +568,13 @@ exports.updateSchedule = async (req, res) => {
     }
 
     updateData.updatedAt = Date.now();
+
+    // ✅ Jadwal dipulihkan ke 'scheduled' -> bersihkan penanda archive
+    // (guard WhatsApp mengecek status DAN archivedAt)
+    if (updateData.status === 'scheduled') {
+      updateData.archivedAt = null;
+      updateData.archivedReason = null;
+    }
 
     const schedule = await Schedule.findByIdAndUpdate(
       req.params.id,

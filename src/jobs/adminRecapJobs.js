@@ -165,7 +165,8 @@ async function getAdminRecapData(startDate, endDate) {
 
   const schedules = await Schedule.find({
     date: { $gte: start, $lte: end },
-    status: 'scheduled'
+    status: 'scheduled',
+    archivedAt: null
   })
     .sort({ date: 1, startTime: 1 })
     .populate('studentId', '_id fullName')

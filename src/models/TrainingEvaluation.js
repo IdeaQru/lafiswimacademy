@@ -212,6 +212,44 @@ trainingEvaluationSchema.statics.getTotalCount = async function(studentId) {
   return evaluationsCount + cancelledCount;
 };
 
+/**
+ * ✅ Versi massal dari getTotalCount (rumus sama: Hadir + jadwal cancelled).
+ * Dipakai dashboard & daftar siswa agar tidak menjalankan 2 query per siswa.
+ * @returns {Promise<Map<string, number>>} key = studentId (string)
+ */
+trainingEvaluationSchema.statics.getTotalCountsBulk = async function(studentIds) {
+  const ids = (studentIds || [])
+    .filter(id => mongoose.Types.ObjectId.isValid(id))
+    .map(id => new mongoose.Types.ObjectId(id));
+  const result = new Map(ids.map(id => [id.toString(), 0]));
+  if (ids.length === 0) return result;
+
+  const Schedule = mongoose.model('Schedule');
+
+  const [attended, cancelledPrivate] = await Promise.all([
+    this.aggregate([
+      { $match: { studentId: { $in: ids }, attendance: 'Hadir' } },
+      { $group: { _id: '$studentId', n: { $sum: 1 } } }
+    ]),
+    // NOTE: sengaja identik dengan getTotalCount: hanya jadwal cancelled yang punya
+    // `studentId` (private). getTotalCount mencari `students: {$in: [id]}` pada array
+    // subdokumen sehingga cancelled semi-private/group tidak pernah terhitung. Angka
+    // massal ini dijaga sama dengan angka yang tampil di halaman Siswa.
+    Schedule.aggregate([
+      { $match: { status: 'cancelled', studentId: { $in: ids } } },
+      { $group: { _id: '$studentId', n: { $sum: 1 } } }
+    ])
+  ]);
+
+  for (const rows of [attended, cancelledPrivate]) {
+    for (const row of rows) {
+      const key = row._id.toString();
+      result.set(key, (result.get(key) || 0) + row.n);
+    }
+  }
+  return result;
+};
+
 trainingEvaluationSchema.statics.getProgress = async function(studentId) {
   const now = new Date();
   

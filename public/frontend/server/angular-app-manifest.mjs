@@ -19,40 +19,40 @@ export default {
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/schedule/schedule.ts": [
-    "chunk-IXWNLMP6.js",
+    "chunk-PHO736YO.js",
     "chunk-BIOVGNQB.js",
     "chunk-IHFAPKL4.js",
     "chunk-VUCCQPML.js",
-    "chunk-3OFU67BU.js",
+    "chunk-IR6DFS3G.js",
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/reports/reports.ts": [
-    "chunk-DGGROVKF.js",
+    "chunk-M3UJDHA6.js",
     "chunk-BIOVGNQB.js",
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/home/home.ts": [
-    "chunk-KVQPEBXT.js",
+    "chunk-3UTZYHJ2.js",
     "chunk-R5EL3AIH.js",
     "chunk-VUCCQPML.js",
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/login/login.ts": [
-    "chunk-PAV2HHGQ.js",
+    "chunk-KW3ERYZ2.js",
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/registration/registration.ts": [
-    "chunk-MTSBNOS4.js",
+    "chunk-A5UUWH2D.js",
     "chunk-BIOVGNQB.js",
-    "chunk-3OFU67BU.js",
+    "chunk-IR6DFS3G.js",
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/dashboard/dashboard.ts": [
-    "chunk-NQBA4WB2.js",
+    "chunk-WKY6XJR2.js",
     "chunk-BIOVGNQB.js"
   ],
   "src/app/pages/sidebar/dashboard-home/dashboard-home.ts": [
-    "chunk-ICQDGTEN.js"
+    "chunk-QOYH6BI3.js"
   ],
   "src/app/pages/sidebar/user-configuration/user-configuration.ts": [
     "chunk-SSXZV3QP.js",
@@ -65,14 +65,14 @@ export default {
     "chunk-L2J4P4TK.js"
   ],
   "src/app/pages/sidebar/students/students.ts": [
-    "chunk-C2BIJJYP.js",
-    "chunk-3OFU67BU.js",
+    "chunk-4DG7XK2X.js",
+    "chunk-IR6DFS3G.js",
     "chunk-L2J4P4TK.js"
   ]
 },
   assets: {
-    'index.csr.html': {size: 67667, hash: 'df4101d9b60a5c836ba2a6b57c3e3bf761424afd14b7eb1fcbce5b5a04b3b43a', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
-    'index.server.html': {size: 9142, hash: '89afbf7b09e75e608be60a6e301e273813faf09fc6089522decfc8784955b455', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
+    'index.csr.html': {size: 67667, hash: '5c8ae382678c80e7d4fe82097b7c5888a02233704e7e524698cc1ec12a58ceb4', text: () => import('./assets-chunks/index_csr_html.mjs').then(m => m.default)},
+    'index.server.html': {size: 9142, hash: '7369001f9d6c95cef9ec33c26b6860a1e79c5ae2a80a0676f2bc97d971c6b454', text: () => import('./assets-chunks/index_server_html.mjs').then(m => m.default)},
     'styles-FPDJAUOZ.css': {size: 110174, hash: 'iUxOX/xcFuo', text: () => import('./assets-chunks/styles-FPDJAUOZ_css.mjs').then(m => m.default)}
   },
 };

@@ -3,6 +3,7 @@
 const cron = require('node-cron');
 const Schedule = require('../models/Schedule');
 const whatsappService = require('../services/whatsappService');
+const { isNotifiableInDb } = require('../helpers/scheduleGuard');
 
 // ==========================================
 // FORMAT PESAN REMINDER 24 JAM - SUPPORT 3 TYPES
@@ -216,6 +217,12 @@ Semangat mengajar! 💪
 // HELPER: Send to coach(es) based on schedule type
 // ==========================================
 const sendToCoaches = async (schedule, message, reminderType) => {
+  // ✅ Jadwal archive/selesai/dibatalkan tidak boleh dikirimi WA (cek ulang ke DB)
+  if (!(await isNotifiableInDb(schedule._id))) {
+    console.log('   🚫 Schedule archived/tidak aktif - WhatsApp tidak dikirim');
+    return { successCount: 0, failCount: 0, totalRecipients: 0, skipped: true };
+  }
+
   let recipients = [];
 
   // ============ PRIVATE / SEMI-PRIVATE ============
@@ -325,7 +332,8 @@ const reminder24Hours = cron.schedule('0 * * * *', async () => {
       },
       reminderEnabled: true,
       reminderSent: false,
-      status: 'scheduled'
+      status: 'scheduled',
+      archivedAt: null
     })
     .populate('coachId', '_id fullName phone')
     .populate('studentId', '_id fullName')
@@ -364,6 +372,8 @@ const reminder24Hours = cron.schedule('0 * * * *', async () => {
         totalFailed += result.failCount;
 
         console.log(`   📊 Result: ${result.successCount}/${result.totalRecipients} sent`);
+
+        if (result.skipped) continue;
 
         schedule.reminderSent = true;
         schedule.reminderSentAt = new Date();
@@ -445,7 +455,8 @@ const reminder1Hour = cron.schedule('*/15 * * * *', async () => {
       startTime: { $gte: startTimeStart, $lte: startTimeEnd },
       reminderEnabled: true,
       reminderSent: true,
-      status: 'scheduled'
+      status: 'scheduled',
+      archivedAt: null
     })
     .populate('coachId', '_id fullName phone')
     .populate('studentId', '_id fullName')
@@ -496,6 +507,8 @@ const reminder1Hour = cron.schedule('*/15 * * * *', async () => {
         totalFailed += result.failCount;
 
         console.log(`   📊 Result: ${result.successCount}/${result.totalRecipients} sent`);
+
+        if (result.skipped) continue;
 
         schedule.reminderSentAt = new Date();
         await schedule.save();

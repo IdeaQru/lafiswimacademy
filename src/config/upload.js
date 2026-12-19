@@ -1,6 +1,10 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const sharp = require('sharp');
+
+// Windows: cache libvips menahan file handle sehingga fs.unlink di controller bisa gagal
+sharp.cache(false);
 
 // Define upload directories
 const studentUploadDir = path.join(__dirname, '../../uploads/students');
@@ -96,9 +100,60 @@ const uploadNews = multer({
   fileFilter: fileFilter
 });
 
+// ==================== IMAGE COMPRESSION ====================
+// Setelah multer menyimpan file, gambar diperkecil & dikompres di tempat (nama file
+// dan ekstensi TIDAK berubah, jadi controller tidak perlu diubah).
+// Jika kompresi gagal / hasilnya lebih besar, file asli dipakai -> upload tidak pernah gagal karenanya.
+const COMPRESS_PRESETS = {
+  student: { maxSize: 800, quality: 78 },   // foto profil
+  coach: { maxSize: 800, quality: 78 },     // foto profil
+  news: { maxSize: 1600, quality: 80 }      // cover berita (tampil lebih besar)
+};
+
+const compressFile = async (file, { maxSize, quality }) => {
+  const ext = path.extname(file.path).toLowerCase();
+  if (ext === '.gif') return; // GIF bisa animasi, jangan diubah
+
+  const input = await fs.promises.readFile(file.path);
+  const before = input.length;
+
+  let pipeline = sharp(input, { failOn: 'none' })
+    .rotate() // terapkan orientasi EXIF lalu buang metadata (lebih ringan & privasi lokasi foto)
+    .resize({ width: maxSize, height: maxSize, fit: 'inside', withoutEnlargement: true });
+
+  if (ext === '.png') pipeline = pipeline.png({ compressionLevel: 9, palette: true, quality });
+  else if (ext === '.webp') pipeline = pipeline.webp({ quality });
+  else pipeline = pipeline.jpeg({ quality, mozjpeg: true });
+
+  const buffer = await pipeline.toBuffer();
+
+  if (buffer.length < before) {
+    await fs.promises.writeFile(file.path, buffer);
+    file.size = buffer.length;
+    console.log(`🗜️ Image compressed: ${file.filename} ${(before / 1024).toFixed(0)}KB -> ${(buffer.length / 1024).toFixed(0)}KB`);
+  }
+};
+
+const compressImage = (preset) => async (req, res, next) => {
+  try {
+    if (req.file) await compressFile(req.file, COMPRESS_PRESETS[preset]);
+  } catch (error) {
+    console.error('⚠️ Image compression skipped:', error.message);
+  }
+  next();
+};
+
+/**
+ * Bungkus instance multer: `.single(field)` mengembalikan [multer, kompresi].
+ * Express menerima array middleware, jadi route tidak perlu diubah.
+ */
+const withCompression = (multerInstance, preset) => ({
+  single: (field) => [multerInstance.single(field), compressImage(preset)]
+});
+
 // Export all upload configurations
 module.exports = {
-  uploadStudent,
-  uploadCoach,
-  uploadNews
+  uploadStudent: withCompression(uploadStudent, 'student'),
+  uploadCoach: withCompression(uploadCoach, 'coach'),
+  uploadNews: withCompression(uploadNews, 'news')
 };

@@ -1,0 +1,13 @@
+{
+  "name": "lafi-mock-db",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Database mock lokal (MongoDB embedded) untuk Lafi Swimming Academy",
+  "scripts": {
+    "db": "node start-db.js",
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "mongodb-memory-server": "^10.1.4"
+  }
+}

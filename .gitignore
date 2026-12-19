@@ -29,3 +29,6 @@ Thumbs.db
 # Build
 dist/
 build/
+
+# Mock database (data MongoDB lokal, bisa dibuat ulang dengan npm run seed)
+mock/data/

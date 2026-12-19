@@ -2,6 +2,7 @@
 
 const Student = require('../models/Student');
 const TrainingEvaluation = require('../models/TrainingEvaluation');
+const { findLowSessionStudents, getQuotaForStudents } = require('../helpers/sessionQuota');
 const fs = require('fs');
 const path = require('path');
 const whatsappService = require('../services/whatsappService');
@@ -140,7 +141,8 @@ exports.getAllStudents = async (req, res) => {
       page = 1, 
       limit = 10,
       sortBy = 'createdAt',
-      order = 'desc'
+      order = 'desc',
+      sessionFilter
     } = req.query;
 
 
@@ -161,6 +163,12 @@ exports.getAllStudents = async (req, res) => {
         { parentName: searchRegex },
         {shortName: searchRegex},
       ];
+    }
+
+    // ✅ Filter siswa dengan sisa sesi hampir habis (dari card dashboard)
+    if (sessionFilter === 'low') {
+      const lowList = await findLowSessionStudents(query);
+      query._id = { $in: lowList.map(q => q._id) };
     }
 
     // ✅ Parse pagination
@@ -191,8 +199,14 @@ exports.getAllStudents = async (req, res) => {
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1;
 
+    // ✅ Sisa sesi per siswa (1 kali query massal untuk halaman ini)
+    const quotaById = new Map(
+      (await getQuotaForStudents(students)).map(q => [q._id.toString(), q])
+    );
+
     const studentsWithCounts = await Promise.all(
       students.map(async (student) => {
+        const quota = quotaById.get(student._id.toString());
         try {
           const trainingCountThisMonth = await TrainingEvaluation.getMonthCount(
             student._id,
@@ -202,13 +216,17 @@ exports.getAllStudents = async (req, res) => {
 
           return {
             ...student,
-            trainingCountThisMonth
+            trainingCountThisMonth,
+            sessionsUsed: quota ? quota.used : null,
+            remainingSessions: quota ? quota.remaining : null
           };
         } catch (error) {
           console.error(`❌ Error getting count for ${student._id}:`, error);
           return {
             ...student,
-            trainingCountThisMonth: 0
+            trainingCountThisMonth: 0,
+            sessionsUsed: quota ? quota.used : null,
+            remainingSessions: quota ? quota.remaining : null
           };
         }
       })
