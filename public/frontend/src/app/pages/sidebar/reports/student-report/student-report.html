@@ -1,0 +1,257 @@
+<!-- src/app/components/reports/student-report/student-report.html -->
+
+<div class="student-report-container">
+  
+  <!-- ==================== SEARCH BAR ==================== -->
+  <div class="search-bar">
+    <div class="search-input-wrapper">
+      <input 
+        type="text" 
+        class="search-input"
+        [(ngModel)]="searchQuery"
+        (input)="onSearchInput()"
+        placeholder="🔍 Cari siswa berdasarkan nama, ID..."
+        [disabled]="isLoading">
+      <button 
+        *ngIf="searchQuery" 
+        class="clear-btn" 
+        (click)="clearSearch()">
+        ✕
+      </button>
+    </div>
+    <div class="search-info" *ngIf="!isLoading">
+      <span>Menampilkan <strong>{{ filteredStudents.length }}</strong> dari <strong>{{ students.length }}</strong> siswa</span>
+      <small *ngIf="loadDuration">⚡ Loaded in {{ loadDuration }}</small>
+    </div>
+  </div>
+
+  <!-- ==================== LOADING STATE ==================== -->
+  <div *ngIf="isLoading" class="loading-overlay">
+    <div class="spinner"></div>
+    <p>Memuat daftar siswa...</p>
+  </div>
+
+  <!-- ==================== STUDENT TABLE ==================== -->
+  <div *ngIf="!isLoading && filteredStudents.length > 0" class="table-container">
+    <div class="table-wrapper">
+      <table class="student-table">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>ID Siswa</th>
+            <th>Nama Lengkap</th>
+            <th>Status</th>
+            <th>Total Sesi</th>
+            <th>Hadir</th>
+            <th>Tidak Hadir</th>
+            <th>Izin</th>
+            <th>Sakit</th>
+            <th>Tingkat Kehadiran</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let student of filteredStudents; let i = index">
+            <td>{{ i + 1 }}</td>
+            <td><strong>{{ student.studentId }}</strong></td>
+            <td>{{ student.fullName }} ({{student.shortName}})</td>
+            <td>
+              <span class="badge" [ngClass]="getStatusBadgeClass(student.status)">
+                {{ student.status }}
+              </span>
+            </td>
+            <td class="text-center">{{ formatNumber(student.totalSessions) }}</td>
+            <td class="text-center text-success">{{ formatNumber(student.hadir) }}</td>
+            <td class="text-center text-danger">{{ formatNumber(student.tidakHadir) }}</td>
+            <td class="text-center text-warning">{{ formatNumber(student.izin) }}</td>
+            <td class="text-center text-warning">{{ formatNumber(student.sakit) }}</td>
+            <td class="text-center">
+              <div class="progress-bar">
+                <div class="progress-fill" [style.width.%]="student.attendanceRate"></div>
+                <span class="progress-text">{{ student.attendanceRate }}%</span>
+              </div>
+            </td>
+            <td>
+              <div class="action-buttons">
+                <button class="btn-small btn-info" (click)="viewDetail(student)">
+                  👁️ Detail
+                </button>
+                <button 
+                  class="btn-small btn-primary" 
+                  (click)="exportPDF(student._id)" 
+                  [disabled]="isExporting">
+                  📄 PDF
+                </button>
+                <!-- ✅ WhatsApp Button (Admin Only) -->
+                <button 
+                  *ngIf="isAdmin()"
+                  class="btn-small btn-whatsapp" 
+                  (click)="sendPDFToWhatsApp(student)" 
+                  [disabled]="isSendingWhatsApp || !student.phone"
+                  [title]="!student.phone ? 'Nomor HP tidak tersedia' : 'Kirim laporan ke WhatsApp siswa'">
+                  <span *ngIf="!isSendingWhatsApp">📱 WA</span>
+                  <span *ngIf="isSendingWhatsApp">⏳</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== EMPTY STATE ==================== -->
+  <div *ngIf="!isLoading && filteredStudents.length === 0" class="empty-state">
+    <div class="empty-icon">👤</div>
+    <h3>Tidak Ada Data</h3>
+    <p *ngIf="searchQuery">Tidak ditemukan siswa dengan kata kunci "{{ searchQuery }}"</p>
+    <p *ngIf="!searchQuery">Belum ada data siswa dalam periode ini</p>
+    <button *ngIf="searchQuery" class="btn-secondary" (click)="clearSearch()">
+      Tampilkan Semua
+    </button>
+  </div>
+</div>
+
+<!-- ==================== DETAIL MODAL ==================== -->
+<div class="modal-overlay" *ngIf="showDetailModal" (click)="closeDetail()">
+  <div class="modal-container detail-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>📋 Detail Riwayat Latihan</h2>
+      <button class="btn-close" (click)="closeDetail()">✕</button>
+    </div>
+
+    <div class="modal-body" *ngIf="selectedStudent">
+      <!-- Student Info -->
+      <div class="student-info-card">
+        <div class="info-grid">
+          <div class="info-item">
+            <span class="info-label">Nama:</span>
+            <span class="info-value"><strong>{{ selectedStudent.fullName }} ({{selectedStudent.shortName}}) </strong></span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">ID:</span>
+            <span class="info-value">{{ selectedStudent.studentId }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Status:</span>
+            <span class="badge" [ngClass]="getStatusBadgeClass(selectedStudent.status)">
+              {{ selectedStudent.status }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="stats-mini-grid">
+        <div class="stat-mini-card">
+          <span class="stat-mini-icon">📊</span>
+          <div class="stat-mini-info">
+            <strong>{{ selectedStudent.totalSessions }}</strong>
+            <small>Total Sesi</small>
+          </div>
+        </div>
+        <div class="stat-mini-card success">
+          <span class="stat-mini-icon">✅</span>
+          <div class="stat-mini-info">
+            <strong>{{ selectedStudent.hadir }}</strong>
+            <small>Hadir</small>
+          </div>
+        </div>
+        <div class="stat-mini-card danger">
+          <span class="stat-mini-icon">❌</span>
+          <div class="stat-mini-info">
+            <strong>{{ selectedStudent.tidakHadir }}</strong>
+            <small>Tidak Hadir</small>
+          </div>
+        </div>
+        <div class="stat-mini-card info">
+          <span class="stat-mini-icon">📈</span>
+          <div class="stat-mini-info">
+            <strong>{{ selectedStudent.attendanceRate }}%</strong>
+            <small>Kehadiran</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading Detail -->
+      <div *ngIf="isLoadingDetail" class="loading-detail">
+        <div class="spinner-small"></div>
+        <p>Memuat riwayat latihan...</p>
+      </div>
+
+      <!-- Training History -->
+      <div *ngIf="!isLoadingDetail && studentDetail" class="history-section">
+        <h3>📋 Riwayat Latihan</h3>
+        
+        <div class="history-list">
+          <div class="history-item" *ngFor="let item of studentDetail.history; let i = index">
+            <div class="history-number">{{ i + 1 }}</div>
+            <div class="history-content">
+              <div class="history-header">
+                <div class="history-date">
+                  <span class="date-label">{{ formatDate(item.date) }}</span>
+                  <span class="time-label">{{ item.time }}</span>
+                </div>
+                <span class="attendance-badge" [ngClass]="getAttendanceBadgeClass(item.attendance)">
+                  {{ item.attendance }}
+                </span>
+              </div>
+              <div class="history-details">
+                <div class="detail-row">
+                  <span class="detail-label">Program:</span>
+                  <span class="detail-value">{{ item.program }}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="detail-label">Lokasi:</span>
+                  <span class="detail-value">{{ item.location }}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="detail-label">Pelatih:</span>
+                  <span class="detail-value">{{ item.coachName || item.coaches || '-' }}<ng-container *ngIf="item.coachSpecialization"> ({{ item.coachSpecialization }})</ng-container></span>
+                </div>
+                <div class="detail-row notes" *ngIf="item.notes && item.notes !== '-'">
+                  <span class="detail-label">Catatan:</span>
+                  <span class="detail-value notes-text">{{ item.notes }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty History -->
+          <div class="empty-history" *ngIf="studentDetail.history.length === 0">
+            <p>📝 Belum ada riwayat latihan dalam periode ini</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL FOOTER ==================== -->
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="closeDetail()">
+        Tutup
+      </button>
+      <button 
+        class="btn-primary" 
+        (click)="exportPDF(selectedStudent!._id)" 
+        [disabled]="isExporting">
+        📄 Export PDF
+      </button>
+      <button 
+        class="btn-secondary" 
+        (click)="exportExcel(selectedStudent!._id)" 
+        [disabled]="isExporting">
+        📊 Export Excel
+      </button>
+      <!-- ✅ FIXED: WhatsApp Button -->
+      <button 
+        *ngIf="isAdmin()"
+        class="btn-whatsapp" 
+        (click)="sendPDFToWhatsApp(selectedStudent!)" 
+        [disabled]="isSendingWhatsApp || !selectedStudent?.phone"
+        [title]="!selectedStudent?.phone ? 'Nomor HP tidak tersedia' : 'Kirim laporan ke WhatsApp siswa'">
+        <span *ngIf="!isSendingWhatsApp">📱 Kirim ke WhatsApp</span>
+        <span *ngIf="isSendingWhatsApp">⏳ Mengirim...</span>
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,146 @@
+<!-- Running Mitra Logos Section -->
+<section class="mitra-section">
+  <div class="mitra-container">
+    <div class="mitra-header">
+      <h3>Mitra & Kerja Sama</h3>
+      <p>Didukung oleh lembaga dan organisasi terpercaya</p>
+    </div>
+
+    <div class="mitra-slider">
+      <div class="mitra-track">
+        <!-- Mitra Logos (Loop) -->
+  @for (logo of mitraLogos.concat(mitraLogos); track $index) {
+          <div class="mitra-logo-wrapper">
+            <img [src]="logo.path" 
+                 [alt]="logo.name"
+                 class="mitra-logo">
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer Section -->
+<footer class="footer">
+  <!-- Wave Divider -->
+  <div class="footer-wave">
+    <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path
+        d="M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z">
+      </path>
+    </svg>
+  </div>
+
+  <div class="footer-container">
+    <div class="footer-content">
+      <!-- About Section -->
+      <div class="footer-section footer-about">
+        <div class="footer-brand">
+          <div class="brand-logo">
+            <img src="/assets/icon/logo.png" alt="Lafi Swimming Academy">
+          </div>
+          <h3><strong>Lafi</strong> Swimming Academy</h3>
+        </div>
+        <p class="footer-description">
+          Akademi renang profesional terpercaya di Surabaya sejak 2022. Kami berkomitmen
+          memberikan pembelajaran renang berkualitas dengan fasilitas modern dan instruktur
+          profesional bersertifikat untuk semua usia dari baby swimming hingga dewasa.
+        </p>
+
+        <!-- Social Media Links -->
+        <!-- Social Media Links Section -->
+        <div class="social-links">
+          <h3>Ikuti Kami</h3>
+          <div class="social-icons">
+            @for (social of socialLinks; track social.name) {
+            <a [href]="social.url" target="_blank" rel="noopener noreferrer" class="social-icon"
+              [attr.aria-label]="social.name" [title]="social.name">
+              <i [class]="social.icon"></i>
+            </a>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Links -->
+      <div class="footer-section">
+        <h4>Tautan Cepat</h4>
+        <ul class="footer-links">
+          <li><a href="#hero">Beranda</a></li>
+          <li><a href="#about">Tentang Kami</a></li>
+          <li><a href="#pricing">Program & Harga</a></li>
+          <li><a href="#contact">Hubungi Kami</a></li>
+        </ul>
+      </div>
+
+      <!-- Programs (Dinamis dari Konfigurasi Kelas) -->
+      <div class="footer-section">
+        <h4>Program Kami</h4>
+        <ul class="footer-links">
+          @for (prog of homePrograms(); track prog.code) {
+          <li><a href="#pricing">{{ prog.name }}</a></li>
+          } @empty {
+          <li><a href="#pricing">Private Training</a></li>
+          <li><a href="#pricing">Semi Private Training</a></li>
+          <li><a href="#pricing">Group Class</a></li>
+          }
+        </ul>
+      </div>
+
+      <!-- Location Section -->
+      <div class="footer-section footer-location">
+        <h4>Lokasi Kami</h4>
+        <div class="location-info">
+          <p class="address">
+            <span class="icon">📍</span>
+            <span>
+              Jl. Raya Lidah Kulon No.309<br>
+              Lidah Kulon, Kec. Lakarsantri<br>
+              Surabaya, Jawa Timur 60213
+            </span>
+          </p>
+          <p class="contact">
+            <span class="icon">📞</span>
+            <a href="tel:+6282140044677">0821-4004-4677</a>
+          </p>
+          <p class="contact">
+            <span class="icon">⏰</span>
+            <span>Buka: 08.00 - 17.00 WIB</span>
+          </p>
+          <p class="contact">
+            <span class="icon">📱</span>
+            <a href="https://wa.me/6282140044677?text=Halo%20Lafi%20Swimming%20Academy%20%F0%9F%8F%8A" target="_blank">
+              WhatsApp Kami
+            </a>
+          </p>
+        </div>
+
+        <!-- Google Maps Embed -->
+        <div class="map-container">
+          <iframe
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3957.283!2d112.7063!3d-7.3187!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd7fb3c1abc88d1%3A0x19c1c1c1c1c1c1c5!2sLafi%20Swimming%20Academy!5e0!3m2!1sen!2sid!4v1729563827491"
+            width="100%" height="200" style="border:0;" allowfullscreen="" loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade">
+          </iframe>
+        </div>
+
+        <!-- Link to Google Maps -->
+        <a href="https://goo.gl/maps/LafiSwimmingAcademy" target="_blank" class="btn-directions">
+          <span>🗺️</span>
+          <span>Petunjuk Arah</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Footer Bottom -->
+    <div class="footer-bottom">
+      <p>&copy; 2022-2025 Lafi Swimming Academy. Semua hak dilindungi.</p>
+      <div class="footer-legal">
+        <a href="#">Kebijakan Privasi</a>
+        <span>•</span>
+        <a href="#">Syarat & Ketentuan</a>
+      </div>
+    </div>
+  </div>
+</footer>

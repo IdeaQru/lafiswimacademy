@@ -1,0 +1,39 @@
+<!-- Mobile Overlay (closes sidebar when tapped) -->
+<div 
+  class="sidebar-overlay" 
+  [class.active]="isOpen()"
+  (click)="close()">
+</div>
+
+<!-- Sidebar -->
+<aside 
+  class="dashboard-sidebar" 
+  [class.open]="isOpen()"
+  id="sidebar">
+  
+  <div class="sidebar-header">
+    <h2>🏊 Lafi Academy</h2>
+    <button class="close-btn" (click)="close()">✕</button>
+  </div>
+
+  <div class="sidebar-content">
+    <ul class="sidebar-menu">
+      @for (item of menuItems(); track item.route) {
+        <li class="menu-item">
+          <a 
+            [routerLink]="item.route" 
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{exact: item.route === '/dashboard'}"
+            class="menu-link"
+            (click)="close()">
+            <span class="menu-icon">{{ item.icon }}</span>
+            <span class="menu-label">{{ item.label }}</span>
+            @if (item.badge) {
+              <span class="menu-badge">{{ item.badge }}</span>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+  </div>
+</aside>

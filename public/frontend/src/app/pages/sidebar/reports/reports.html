@@ -1,0 +1,91 @@
+<!-- src/app/components/reports/reports.html -->
+
+<div class="reports-container">
+  <!-- ==================== HEADER (LAFI BRANDED) ==================== -->
+  <div class="page-header lafi-brand-header">
+    <div class="header-brand">
+      <div class="brand-logo-wrap">
+        <img src="assets/icon/logo.png" alt="LAFI Swimming Academy" class="brand-logo" />
+      </div>
+      <div class="header-left">
+        <span class="brand-eyebrow">LAFI SWIMMING ACADEMY</span>
+        <h1>Pusat Laporan & Evaluasi</h1>
+        <p>Laporan perkembangan siswa, absensi pelatih, dan ekspor dokumen resmi</p>
+      </div>
+    </div>
+    <div class="header-period-pill">
+      <span class="period-label">Periode Aktif</span>
+      <span class="period-value">{{ dateRange.startDate }} s/d {{ dateRange.endDate }}</span>
+    </div>
+  </div>
+
+  <!-- ==================== DATE FILTER ==================== -->
+  <div class="filter-section">
+    <div class="date-range-filter">
+      <div class="filter-label">
+        <span>📅 Periode Laporan:</span>
+      </div>
+      <div class="date-inputs">
+        <div class="date-group">
+          <label>Dari</label>
+          <input type="date" [(ngModel)]="dateRange.startDate">
+        </div>
+        <div class="date-group">
+          <label>Sampai</label>
+          <input type="date" [(ngModel)]="dateRange.endDate">
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button class="btn-quick" (click)="setThisMonth()">Bulan Ini</button>
+        <button class="btn-quick" (click)="setLastMonth()">Bulan Lalu</button>
+        <button class="btn-quick" (click)="setThisYear()">Tahun Ini</button>
+        <button class="btn-quick" (click)="setToday()">Hari Ini</button>
+        <button class="btn-quick" (click)="setYesterday()">Kemarin</button>
+
+        <button class="btn-apply" (click)="applyDateFilter()">🔍 Terapkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB NAVIGATION ==================== -->
+  <div class="tab-navigation">
+    <button class="tab-button" [class.active]="activeTab === 'student'" (click)="switchTab('student')">
+      <span class="tab-icon">👥</span>
+      <span class="tab-label">Laporan Siswa</span>
+    </button>
+    <button class="tab-button" [class.active]="activeTab === 'coach'" (click)="switchTab('coach')">
+      <span class="tab-icon">🏊‍♂️</span>
+      <span class="tab-label">Laporan Pelatih</span>
+    </button>
+  </div>
+
+  <!-- ==================== TAB CONTENT ==================== -->
+  <div class="tab-content-wrapper">
+
+    <!-- Student Report Component -->
+    <app-student-report *ngIf="activeTab === 'student'" [dateRange]="dateRange" [currentUserRole]="currentRole || ''"
+      (toast)="onToast($event)">
+    </app-student-report>
+
+    <!-- Coach Report Component -->
+    <app-coach-report *ngIf="activeTab === 'coach'" [dateRange]="dateRange" (toast)="onToast($event)">
+    </app-coach-report>
+  </div>
+</div>
+
+<!-- ==================== TOAST NOTIFICATION ==================== -->
+<div class="toast-notification" [class.show]="showNotification" [class.success]="notificationType === 'success'"
+  [class.error]="notificationType === 'error'" [class.info]="notificationType === 'info'"
+  [class.warning]="notificationType === 'warning'">
+  <div class="toast-content">
+    <span class="toast-icon">
+      <span *ngIf="notificationType === 'success'">✅</span>
+      <span *ngIf="notificationType === 'error'">❌</span>
+      <span *ngIf="notificationType === 'info'">ℹ️</span>
+      <span *ngIf="notificationType === 'warning'">⚠️</span>
+    </span>
+    <span class="toast-message">{{ notificationMessage }}</span>
+    <button class="toast-close" (click)="hideToast()">✕</button>
+  </div>
+  <div class="toast-progress" [class.animate]="showNotification"></div>
+</div>

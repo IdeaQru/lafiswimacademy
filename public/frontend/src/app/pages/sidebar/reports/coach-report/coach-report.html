@@ -1,0 +1,501 @@
+<!-- src/app/components/reports/coach-report/coach-report.html -->
+
+<div class="coach-report-container">
+
+  <!-- ==================== LOADING STATE ==================== -->
+  @if (isLoading) {
+  <div class="loading-overlay">
+    <div class="spinner"></div>
+    <p>Memuat laporan pelatih...</p>
+  </div>
+  }
+
+  <!-- ==================== EMPTY STATE ==================== -->
+  @if (!coachReport && !isLoading) {
+  <div class="empty-state">
+    <div class="empty-icon">🏊‍♂️</div>
+    <h3>Tidak Ada Data</h3>
+    <p>Tidak ada data laporan pelatih untuk periode yang dipilih</p>
+  </div>
+  }
+
+  <!-- ==================== REPORT CONTENT ==================== -->
+  @if (coachReport && !isLoading) {
+  <div class="report-content">
+
+    <!-- ==================== SUMMARY CARDS ==================== -->
+    <div class="summary-grid">
+      <div class="summary-card total">
+        <div class="card-icon">🏊</div>
+        <div class="card-info">
+          <h3>{{ formatNumber(coachReport.stats.totalCoaches) }}</h3>
+          <p>Total Pelatih</p>
+        </div>
+      </div>
+      <div class="summary-card active">
+        <div class="card-icon">📅</div>
+        <div class="card-info">
+          <h3>{{ formatNumber(coachReport.stats.totalSessions) }}</h3>
+          <p>Total Sesi Latihan</p>
+        </div>
+      </div>
+      <div class="summary-card evaluations">
+        <div class="card-icon">📝</div>
+        <div class="card-info">
+          <h3>{{ formatNumber(coachReport.stats.totalEvaluations) }}</h3>
+          <p>Total Evaluasi</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== EXPORT ACTIONS ==================== -->
+    <div class="export-actions">
+      <button class="btn-export pdf" (click)="exportPDF()" [disabled]="isExporting || isLoading" type="button">
+        @if (isExporting) {
+          <span class="spinner-small"></span>
+          <span>Mengekspor...</span>
+        } @else {
+          <span>📄</span>
+          <span>Export PDF</span>
+        }
+      </button>
+      <button class="btn-export excel" (click)="exportExcel()" [disabled]="isExporting || isLoading" type="button">
+        @if (isExporting) {
+          <span class="spinner-small"></span>
+          <span>Mengekspor...</span>
+        } @else {
+          <span>📊</span>
+          <span>Export Excel</span>
+        }
+      </button>
+    </div>
+
+    <!-- ==================== COACH REPORTS ==================== -->
+    <div class="coach-reports-container">
+      @for (coach of coachReport.coachReports; track coach.coachId) {
+      <div class="coach-report-card">
+
+        <!-- ==================== COACH HEADER ==================== -->
+        <div class="coach-header">
+          <div class="coach-info">
+            <h3>{{ coach.coachName }}</h3>
+            <p>{{ coach.coachId }} • {{ coach.specialization }}</p>
+          </div>
+          <div class="coach-stats">
+            <div class="stat-badge completed">
+              <span class="stat-label">Selesai</span>
+              <span class="stat-value">{{ coach.completedSessions }}</span>
+            </div>
+            <div class="stat-badge upcoming">
+              <span class="stat-label">Upcoming</span>
+              <span class="stat-value">{{ coach.upcomingSessions }}</span>
+            </div>
+            <div class="stat-badge cancelled">
+              <span class="stat-label">Batal</span>
+              <span class="stat-value">{{ coach.cancelledSessions }}</span>
+            </div>
+            <div class="stat-badge bensin">
+              <span class="stat-label">Bensin</span>
+              <span class="stat-value">{{ coach.rescheduledSessions || 0 }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== SESSIONS TABLE ==================== -->
+        <div class="sessions-table-wrapper">
+          @if (coach.sessions && coach.sessions.length > 0) {
+          <table class="sessions-table">
+            <thead>
+              <tr>
+                <th class="col-no">No</th>
+                <th class="col-date">Tanggal</th>
+                <th class="col-time">Waktu</th>
+                <th class="col-location">Lokasi</th>
+                <th class="col-type">Tipe</th>
+                <!-- ✅ Header kolom siswa jelas -->
+                <th class="col-students">Siswa</th>
+                <th class="col-status">Status</th>
+                <th class="col-evaluation">Evaluasi</th>
+                <th class="col-action">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (session of coach.sessions; track session.scheduleId; let i = $index) {
+
+              <!-- SESSION ROW -->
+              <tr
+                [class.group-session]="session.scheduleType === 'group'"
+                [class.semiprivate-session]="session.scheduleType === 'semiPrivate'"
+                [class.private-session]="session.scheduleType === 'private'"
+                [class.completed-session]="session.status.toLowerCase() === 'completed'">
+
+                <!-- No -->
+                <td class="col-no">{{ i + 1 }}</td>
+
+                <!-- Tanggal -->
+                <td class="col-date">
+                  <span class="date-value">
+                    {{ formatDate(session.scheduleDate) }} - {{ getDayNamed(session.scheduleDate) }}
+                  </span>
+                </td>
+
+                <!-- Waktu -->
+                <td class="col-time">{{ session.scheduleTime }}</td>
+
+                <!-- Lokasi -->
+                <td class="col-location">{{ session.location }}</td>
+
+                <!-- Tipe Session -->
+                <td class="col-type">
+                  <div class="type-info">
+                    <!-- Badge tipe schedule -->
+                    <span class="badge-session" [ngClass]="getSessionBadgeClass(session.scheduleType)">
+                      {{ getSessionIcon(session.scheduleType) }} {{ getSessionBadgeLabel(session.scheduleType) }}
+                    </span>
+                    <!-- Jumlah siswa -->
+                    <span class="student-count-label">{{ getStudentCountLabel(session) }}</span>
+                  </div>
+                </td>
+
+                <!-- ✅ FIXED: Kolom Siswa — tampilkan shortName semua students dengan pemisah koma -->
+                <td class="col-students">
+                  @if (session.students && session.students.length > 0) {
+                  <div
+                    class="student-names-list"
+                    [title]="getFullStudentNamesList(session.students)">
+
+                    <!-- ✅ Tampilkan shortName dengan pemisah koma -->
+                    @for (student of session.students; track student._id; let isLast = $last) {
+                    <span class="student-name">
+                      {{ student.shortName }}
+                    </span>
+                    @if (!isLast) {
+                      <span class="student-separator">, </span>
+                    }
+                    }
+
+                  </div>
+                  } @else {
+                  <span class="no-student">-</span>
+                  }
+                </td>
+
+                <!-- Status (Inline Dropdown khusus Admin — seragam dengan Penjadwalan) -->
+                <td class="col-status">
+                  @if (isAdmin) {
+                  <select
+                    class="status-dropdown"
+                    [value]="normalizeStatus(session.status)"
+                    [style.background]="getStatusColor(session.status)"
+                    [disabled]="updatingStatusId === session.scheduleId"
+                    (change)="onInlineStatusChange(session, $event)"
+                    aria-label="Ubah status sesi">
+                    @for (opt of inlineStatusOptions; track opt.value) {
+                    <option [value]="opt.value" [selected]="opt.value === normalizeStatus(session.status)">{{ opt.label }}</option>
+                    }
+                    @if (normalizeStatus(session.status) === 'archived') {
+                    <option value="archived" [selected]="true">Arsip</option>
+                    }
+                  </select>
+                  } @else {
+                  <span class="status-pill" [style.background]="getStatusColor(session.status)">
+                    {{ getStatusLabel(session.status) }}
+                  </span>
+                  }
+                </td>
+
+                <!-- Evaluasi Count -->
+                <td class="col-evaluation">
+                  @if (hasEvaluation(session)) {
+                  <div class="evaluation-status completed">
+                    <span class="eval-icon">✅</span>
+                    <span class="eval-text">{{ getEvaluationCount(session) }}/{{ session.students.length }}</span>
+                  </div>
+                  } @else {
+                  <div class="evaluation-status pending">
+                    <span class="eval-icon">⏳</span>
+                    <span class="eval-text">-</span>
+                  </div>
+                  }
+                </td>
+
+                <!-- Action -->
+                <td class="col-action">
+                  <button
+                    class="btn-small btn-primary"
+                    (click)="openEvaluationForm(session)"
+                    [disabled]="!canEvaluateSession(session)"
+                    type="button"
+                    [title]="canEvaluateSession(session)
+                      ? 'Buka formulir evaluasi'
+                      : 'Sesi batal tidak bisa dievaluasi'">
+                    @if (hasEvaluation(session)) {
+                      <span>✏️ Edit</span>
+                    } @else {
+                      <span>📝 Input</span>
+                    }
+                  </button>
+                </td>
+              </tr>
+
+              <!-- EVALUATION DETAILS ROW -->
+              @if (hasEvaluation(session)) {
+              <tr class="evaluation-details-row"
+                [class.group-session]="session.scheduleType === 'group'"
+                [class.semiprivate-session]="session.scheduleType === 'semiPrivate'"
+                [class.private-session]="session.scheduleType === 'private'">
+                <td colspan="9">
+                  <div class="evaluation-details">
+
+                    <!-- Header dengan tipe session -->
+                    <div class="details-header">
+                      <strong>📋 Detail Evaluasi</strong>
+                      @if (session.scheduleType === 'private') {
+                      <span class="type-label private-label">
+                        {{ getSessionIcon(session.scheduleType) }} (Private 1:1)
+                      </span>
+                      }
+                      @if (session.scheduleType === 'semiPrivate') {
+                      <span class="type-label semiprivate-label">
+                        {{ getSessionIcon(session.scheduleType) }} (Semi Private)
+                      </span>
+                      }
+                      @if (session.scheduleType === 'group') {
+                      <span class="type-label group-label">
+                        {{ getSessionIcon(session.scheduleType) }} (Group Class)
+                        
+                      </span>
+                      }
+                    </div>
+
+                    <!-- Evaluation Cards per Student -->
+                    <div class="evaluation-grid">
+                      @for (eval of session.evaluations; track eval.studentId; let evalIdx = $index) {
+                      <div class="eval-card" [class.alt]="evalIdx % 2 === 1">
+
+                        <!-- Student Header -->
+                        <div class="eval-card-header">
+                          <div class="student-info-header">
+                            <span class="student-name">{{ eval.studentName }}</span>
+                            <span class="student-level">{{ eval.studentLevel }}</span>
+                          </div>
+                          <span class="attendance-badge-simple"
+                            [class.hadir]="eval.attendance === 'Hadir'"
+                            [class.tidak-hadir]="eval.attendance === 'Tidak Hadir'"
+                            [class.izin]="eval.attendance === 'Izin'"
+                            [class.sakit]="eval.attendance === 'Sakit'">
+                            {{ eval.attendance }}
+                          </span>
+                        </div>
+
+                        <!-- Notes -->
+                        @if (eval.notes) {
+                        <div class="eval-notes-section">
+                          <p class="eval-notes">{{ eval.notes }}</p>
+                        </div>
+                        } @else {
+                        <div class="no-notes"><span>-</span></div>
+                        }
+
+                      </div>
+                      }
+                    </div>
+
+                  </div>
+                </td>
+              </tr>
+              }
+
+              }
+            </tbody>
+          </table>
+
+          } @else {
+          <div class="no-sessions">
+            <div class="no-sessions-icon">📭</div>
+            <p>Tidak ada sesi latihan untuk periode ini</p>
+          </div>
+          }
+        </div>
+
+      </div>
+      }
+    </div>
+
+  </div>
+  }
+
+</div>
+
+
+<!-- ==================== EVALUATION MODAL ==================== -->
+@if (showEvaluationModal && selectedSession) {
+<div class="modal-overlay" (click)="closeEvaluationForm()">
+  <div class="modal-container evaluation-modal" (click)="$event.stopPropagation()">
+
+    <!-- Modal Header -->
+    <div class="modal-header">
+      <h2>📝 Input/Edit Evaluasi Latihan</h2>
+      <button class="btn-close" (click)="closeEvaluationForm()" type="button" aria-label="Close modal">✕</button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="modal-body">
+
+      <!-- Session Info -->
+      <div class="session-info">
+        <div class="info-grid">
+          <div class="info-row">
+            <span class="info-label">Tanggal:</span>
+            <span class="info-value">{{ formatDate(selectedSession.scheduleDate) }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Waktu:</span>
+            <span class="info-value">{{ selectedSession.scheduleTime }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Lokasi:</span>
+            <span class="info-value">{{ selectedSession.location }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Tipe:</span>
+            <span class="info-value">
+              <span class="badge badge-type" [ngClass]="getSessionBadgeClass(selectedSession.scheduleType)">
+                {{ getSessionIcon(selectedSession.scheduleType) }}
+                {{ getSessionBadgeLabel(selectedSession.scheduleType) }}
+              </span>
+            </span>
+          </div>
+          @if (selectedSession.groupName && isGroupOrSemiPrivateSession(selectedSession)) {
+          <div class="info-row">
+            <span class="info-label">Nama Kelas:</span>
+            <span class="info-value">{{ selectedSession.groupName }}</span>
+          </div>
+          }
+          <div class="info-row">
+            <span class="info-label">Siswa:</span>
+            <span class="info-value">{{ selectedSession.students.length }} orang</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="quick-actions">
+        <span class="quick-actions-label">🎯 Set semua kehadiran:</span>
+        <div class="quick-action-buttons">
+          <button class="btn-quick-action success" (click)="setAllAttendance('Hadir')" type="button">
+            ✓ Semua Hadir
+          </button>
+          <button class="btn-quick-action danger" (click)="setAllAttendance('Tidak Hadir')" type="button">
+            ✕ Semua Tidak Hadir
+          </button>
+          <button class="btn-quick-action warning" (click)="setAllAttendance('Izin')" type="button">
+            📝 Semua Izin
+          </button>
+          <button class="btn-quick-action info" (click)="setAllAttendance('Sakit')" type="button">
+            🤒 Semua Sakit
+          </button>
+        </div>
+      </div>
+
+      <!-- Student Evaluation Forms -->
+      <div class="evaluation-list">
+        <div class="evaluation-list-header">
+          <h3>📋 Input Evaluasi per Siswa</h3>
+          <span class="student-count">{{ selectedSession.students.length }} siswa</span>
+        </div>
+
+        @for (student of selectedSession.students; track student._id; let i = $index) {
+        <div class="evaluation-item">
+
+          <!-- Student Header -->
+          <!-- ✅ Tampilkan fullName + shortName di modal -->
+          <div class="student-header">
+            <span class="student-number">{{ i + 1 }}</span>
+            <div class="student-info">
+              <strong class="student-name">
+                {{ student.fullName }}
+                <span class="short-name-badge">({{ student.shortName }})</span>
+              </strong>
+              <small class="student-meta">
+                {{ student.studentId }} • {{ student.classLevel }}
+              </small>
+            </div>
+          </div>
+
+          <!-- Evaluation Form -->
+          <div class="evaluation-form">
+
+            <!-- Attendance Selection -->
+            <div class="form-group">
+              <label class="form-label">Kehadiran</label>
+              <div class="attendance-buttons">
+                <button type="button" class="attendance-btn hadir"
+                  [class.active]="evaluationForm[student._id]?.attendance === 'Hadir'"
+                  (click)="evaluationForm[student._id].attendance = 'Hadir'">
+                  ✓ Hadir
+                </button>
+                <button type="button" class="attendance-btn absent"
+                  [class.active]="evaluationForm[student._id]?.attendance === 'Tidak Hadir'"
+                  (click)="evaluationForm[student._id].attendance = 'Tidak Hadir'">
+                  ✕ Tidak Hadir
+                </button>
+                <button type="button" class="attendance-btn excused"
+                  [class.active]="evaluationForm[student._id]?.attendance === 'Izin'"
+                  (click)="evaluationForm[student._id].attendance = 'Izin'">
+                  📝 Izin
+                </button>
+                <button type="button" class="attendance-btn sick"
+                  [class.active]="evaluationForm[student._id]?.attendance === 'Sakit'"
+                  (click)="evaluationForm[student._id].attendance = 'Sakit'">
+                  🤒 Sakit
+                </button>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="form-group">
+              <label class="form-label">Catatan Latihan</label>
+              <textarea
+                class="form-textarea"
+                [(ngModel)]="evaluationForm[student._id].notes"
+                placeholder="Tulis catatan progress, evaluasi, atau hal penting lainnya..."
+                rows="3"
+                [attr.aria-label]="'Catatan untuk ' + student.fullName">
+              </textarea>
+            </div>
+
+            <!-- Previous Notes -->
+            @if (getPreviousNotes(student._id).length > 0) {
+            <div class="previous-notes">
+              <div class="notes-header">📚 Catatan Sebelumnya:</div>
+              <div class="notes-content">
+                {{ formatPreviousNotes(getPreviousNotes(student._id)) }}
+              </div>
+            </div>
+            }
+
+          </div>
+        </div>
+        }
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="closeEvaluationForm()" [disabled]="isSavingEvaluation" type="button">
+        Batal
+      </button>
+      <button class="btn-primary" (click)="saveEvaluations()" [disabled]="isSavingEvaluation" type="button">
+        @if (!isSavingEvaluation) {
+          <span>💾 Simpan Evaluasi</span>
+        } @else {
+          <span><span class="spinner-small"></span> ⏳ Menyimpan...</span>
+        }
+      </button>
+    </div>
+
+  </div>
+</div>
+}

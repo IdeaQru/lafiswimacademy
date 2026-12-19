@@ -1,0 +1,117 @@
+<!-- src/app/components/dashboard-home/dashboard-home.html -->
+
+<div class="dashboard-home-container">
+  
+  <!-- ==================== HEADER ==================== -->
+  <div class="dashboard-header">
+    <div class="header-content">
+      <h1>Dashboard</h1>
+      <p>Selamat datang kembali, <strong>{{ user()?.fullName || 'Admin' }}</strong>! 👋</p>
+    </div>
+    <div class="header-date">
+      <span class="date-icon">📅</span>
+      <span class="date-text">{{ getCurrentDate() }}</span>
+    </div>
+  </div>
+
+  <!-- ==================== LOADING STATE ==================== -->
+  <div *ngIf="isLoading" class="loading-overlay">
+    <div class="spinner"></div>
+    <p>Memuat data dashboard...</p>
+  </div>
+
+  <!-- ==================== STATS CARDS ==================== -->
+  <div *ngIf="!isLoading" class="stats-grid">
+    
+    <!-- Total Students -->
+    <div class="stat-card primary">
+      <div class="stat-icon">
+        <span>👥</span>
+      </div>
+      <div class="stat-content">
+        <h3>Total Siswa</h3>
+        <p class="stat-number">{{ formatNumber(stats.totalStudents) }}</p>
+        <div class="stat-footer">
+          <span class="stat-badge" [ngClass]="getChangeClass(stats.studentGrowth)">
+            <span *ngIf="stats.studentGrowth > 0">↑</span>
+            <span *ngIf="stats.studentGrowth < 0">↓</span>
+            {{ stats.studentGrowth }}% dari bulan lalu
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Students -->
+    <div class="stat-card success">
+      <div class="stat-icon">
+        <span>✅</span>
+      </div>
+      <div class="stat-content">
+        <h3>Siswa Aktif</h3>
+        <p class="stat-number">{{ formatNumber(stats.activeStudents) }}</p>
+        <div class="stat-footer">
+          <span class="stat-detail">{{ (stats.activeStudents / stats.totalStudents * 100).toFixed(1) }}% dari total</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Total Coaches -->
+    <div class="stat-card info">
+      <div class="stat-icon">
+        <span>🏊‍♂️</span>
+      </div>
+      <div class="stat-content">
+        <h3>Total Pelatih</h3>
+        <p class="stat-number">{{ formatNumber(stats.totalCoaches) }}</p>
+        <div class="stat-footer">
+          <span class="stat-detail">Aktif mengajar</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Siswa Sisa Sesi Hampir Habis (klik -> halaman Siswa terfilter) -->
+    <a class="stat-card danger stat-link"
+       routerLink="/dashboard/students"
+       [queryParams]="{ sessionFilter: 'low' }"
+       title="Lihat daftar siswa yang sesinya hampir habis">
+      <div class="stat-icon">
+        <span>⏳</span>
+      </div>
+      <div class="stat-content">
+        <h3>Sesi Hampir Habis</h3>
+        <p class="stat-number">{{ formatNumber(stats.lowSessionStudents?.count || 0) }}</p>
+        <div class="stat-footer">
+          <span class="stat-detail">
+            Sisa ≤ {{ stats.lowSessionStudents?.threshold ?? 2 }} sesi
+            <ng-container *ngIf="stats.lowSessionStudents?.exhausted">
+              · {{ stats.lowSessionStudents?.exhausted }} sudah habis
+            </ng-container>
+          </span>
+        </div>
+      </div>
+    </a>
+  </div>
+
+ 
+
+  <!-- ==================== SUMMARY CARDS ==================== -->
+  <div *ngIf="!isLoading" class="summary-section">
+    <div class="summary-card">
+      <div class="summary-icon">📚</div>
+      <div class="summary-content">
+        <h3>Kelas Aktif</h3>
+        <p>{{ formatNumber(stats.totalClasses) }} Kelas</p>
+        <span class="summary-detail">Berbagai level dan program</span>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon">⭐</div>
+      <div class="summary-content">
+        <h3>Tingkat Kepuasan</h3>
+        <p>95%</p>
+        <span class="summary-detail">Berdasarkan survei siswa</span>
+      </div>
+    </div>
+  </div>
+</div>

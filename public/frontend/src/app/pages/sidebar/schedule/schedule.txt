@@ -1,0 +1,3155 @@
+// frontend/src/app/pages/schedule/schedule.component.ts
+
+import {
+  Component,
+  OnInit,
+  AfterViewInit,
+  signal,
+  computed,
+  Inject,
+  PLATFORM_ID,
+  ChangeDetectorRef
+} from '@angular/core';
+import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { FormsModule, ReactiveFormsModule, FormControl } from '@angular/forms'; // ⭐ ReactiveFormsModule
+import { toSignal } from '@angular/core/rxjs-interop'; // ⭐ IMPORT INI
+import { ScheduleService } from '../../../services/schedule.service';
+import { CoachService } from '../../../services/coach.service';
+import { StudentService } from '../../../services/student.service';
+import { AuthService } from '../../../services/auth.service';
+import { User } from '../../../services/user.service';
+import {
+  Schedule,
+  SchedulePayload,
+  ReminderSettings,
+  ScheduleType
+} from '../../../models/schedule.model';
+import { Coach } from '../../../models/coach.model';
+import { Student } from '../../../models/student.model';
+import Swal from 'sweetalert2';
+import { environment } from '../../../../environments/environment';
+import { startWith, takeUntil } from 'rxjs/operators';
+import { Subject } from 'rxjs/internal/Subject';
+// ✅ Angular Material Imports
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatRadioModule } from '@angular/material/radio';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatListModule } from '@angular/material/list';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatNativeDateModule } from '@angular/material/core';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { time } from 'console';
+import { forkJoin } from 'rxjs';
+
+// ==================== CONSTANTS ====================
+
+/**
+ * ✅ Extract program type dari format database
+ * Database format: "nama (type)" → extract "type"
+ * Contoh: "semipriv (semiPrivate)" → "semiPrivate"
+ */
+const extractProgramType = (programTypeField: string): string => {
+  if (!programTypeField) return '';
+
+  // ✅ Extract dari parentheses: "(type)"
+  const match = programTypeField.match(/\((.*?)\)/);
+  if (match && match[1]) {
+    return match[1].toLowerCase().trim();
+  }
+
+  // ✅ Fallback: gunakan field langsung
+  return programTypeField.toLowerCase().trim();
+};
+
+// Method untuk mengubah filter program type
+
+
+/**
+ * ✅ Normalize program type ke standard format
+ * semiPrivate → semi private
+ * semipriv → semi private
+ * private → private
+ * group → group
+ */
+const normalizeProgramType = (type: string): 'private' | 'semiPrivate' | 'group' | 'unknown' => {
+  const normalized = type.toLowerCase().trim();
+
+  // ✅ Match various formats untuk semiPrivate
+  if (
+    normalized === 'semiPrivate' ||
+    normalized === 'semiprivate' ||
+    normalized === 'semipriv' ||
+    normalized === 'semi-private' ||
+    normalized === 'semi private'
+  ) {
+    return 'semiPrivate';
+  }
+
+  // ✅ Match private
+  if (normalized === 'private') {
+    return 'private';
+  }
+
+  // ✅ Match group
+  if (normalized === 'group' || normalized.startsWith('group')) {
+    return 'group';
+  }
+
+  return 'unknown';
+};
+
+/**
+ * ✅ Constants untuk program types
+ */
+const PROGRAM_TYPES = {
+  PRIVATE: 'private',
+  SEMI_PRIVATE: 'semi private',
+  GROUP: 'group'
+} as const;
+
+/**
+ * ✅ Get program type label
+ */
+const getProgramTypeLabel = (programTypeField: string): string => {
+  const extracted = extractProgramType(programTypeField);
+  const normalized = normalizeProgramType(extracted);
+
+  switch (normalized) {
+    case 'private':
+      return '🔒 Private';
+    case 'semiPrivate':
+      return '👥 Semi Private';
+    case 'group':
+      return '👨‍👩‍👧‍👦 Group Class';
+    default:
+      return `📂 ${programTypeField}`;
+  }
+};
+
+interface CalendarDay {
+  date: Date;
+  dayNumber: number;
+  isCurrentMonth: boolean;
+  isToday: boolean;
+  schedules: Schedule[];
+}
+
+@Component({
+  selector: 'app-schedule',
+  standalone: true,
+  imports: [CommonModule, FormsModule, MatFormFieldModule,
+    MatAutocompleteModule,
+    MatSelectModule,
+    MatInputModule,
+    MatButtonModule,
+    MatIconModule,
+    MatCardModule,
+    MatChipsModule,
+    MatRadioModule,
+    MatCheckboxModule,
+    MatListModule,
+    MatDatepickerModule,
+    MatNativeDateModule,
+    MatProgressSpinnerModule,
+    MatButtonToggleModule,
+    MatDividerModule,
+    ReactiveFormsModule,
+    // ✅ 2. Tambahkan Module ini ke sini:
+    MatTableModule,
+    MatTooltipModule,],
+
+  templateUrl: './schedule.html',
+  styleUrl: './schedule.scss'
+})
+export class ScheduleComponent implements OnInit, AfterViewInit {
+  private isBrowser: boolean;
+  private destroy$ = new Subject<void>();
+  repeatWeeks = signal<number>(0); // Default 0 (tidak diulang)
+
+  // ==================== STATE SIGNALS ====================
+  schedules = signal<Schedule[]>([]);
+  coaches = signal<Coach[]>([]);
+  students = signal<Student[]>([]);
+  selectedDate = signal<Date>(new Date());
+  currentMonth = signal<Date>(new Date());
+  selectedSchedule = signal<Schedule | null>(null);
+  isLoading = signal(false);
+  showModal = signal(false);
+  modalMode = signal<'create' | 'edit' | 'view'>('view');
+  // Di bagian FILTERS
+  filterCoach = signal('');
+  filterProgram = signal('');
+  filterStatus = signal('');
+  filterScheduleType = signal<'all' | 'private' | 'semiPrivate' | 'group'>('all'); // ✅ TAMBAHKAN INI
+  filterDateFrom = signal<Date | null>(null);  // ✅ TAMBAHKAN: Filter dari tanggal
+  filterDateTo = signal<Date | null>(null);    // ✅ TAMBAHKAN: Filter sampai tanggal
+  // ==================== SCHEDULE TYPE SIGNALS ====================
+  scheduleType = signal<'private' | 'group' | 'semiPrivate'>('private');
+  selectedCoaches = signal<string[]>([]);
+  selectedStudents = signal<string[]>([]);
+  groupName = signal<string>('');
+  isStudentLocked = false;
+  isCoachLocked = false;
+
+  studentSearchControl = new FormControl<string>('');
+  coachSearchControl = new FormControl<string>('');
+
+  // ✅ Convert FormControl ke Signal dengan toSignal()
+  studentSearchValue = toSignal(
+    this.studentSearchControl.valueChanges.pipe(startWith('')),
+    { initialValue: '' }
+  );
+
+  coachSearchValue = toSignal(
+    this.coachSearchControl.valueChanges.pipe(startWith('')),
+    { initialValue: '' }
+  );
+
+  // ==================== COMPUTED FILTERS ====================
+
+
+
+  /**
+   * ✅ Filtered Students dengan Selected Items di atas
+   */
+  filteredStudentsWithSelected = computed(() => {
+    const searchValue = (this.studentSearchValue() || '').toLowerCase().trim();
+    const allStudents = this.getFilteredStudents();
+    const selectedIds = this.selectedStudents();
+
+    // 1. Get selected students (always show, even if not matching search)
+    const selectedStudents = allStudents.filter(s =>
+      selectedIds.includes(s._id!)
+    );
+
+    // 2. Get unselected students (filtered by search)
+    const unselectedStudents = allStudents.filter(s => {
+      // Skip if already selected
+      if (selectedIds.includes(s._id!)) return false;
+
+      // If no search, show all unselected
+      if (!searchValue) return true;
+
+      // Filter by search
+      return (
+        s.fullName?.toLowerCase().includes(searchValue) ||
+        s.shortName?.toLowerCase().includes(searchValue) ||
+        s.studentId?.toLowerCase().includes(searchValue)
+      );
+    });
+
+    // 3. Combine: Selected first, then unselected
+    return [...selectedStudents, ...unselectedStudents];
+  });
+  /**
+   * ✅ Filtered Coaches dengan Selected Items di atas
+   */
+  filteredCoachesWithSelected = computed(() => {
+    const searchValue = (this.coachSearchValue() || '').toLowerCase().trim();
+    const allCoaches = this.coaches();
+    const selectedIds = this.selectedCoaches();
+
+    // 1. Selected coaches (always visible)
+    const selectedCoaches = allCoaches.filter(c =>
+      selectedIds.includes(c._id!)
+    );
+
+    // 2. Unselected coaches (filtered)
+    const unselectedCoaches = allCoaches.filter(c => {
+      if (selectedIds.includes(c._id!)) return false;
+
+      if (!searchValue) return true;
+
+      return (
+        c.fullName?.toLowerCase().includes(searchValue) ||
+        c.phone?.includes(searchValue) ||
+        c.email?.toLowerCase().includes(searchValue)
+      );
+    });
+
+    return [...selectedCoaches, ...unselectedCoaches];
+  });
+
+
+
+  // ==================== DISPLAY FUNCTIONS ====================
+
+  /**
+   * ✅ Display Function untuk Siswa
+   */
+  displayStudentFn = (studentId: string): string => {
+    if (!studentId) return '';
+    const student = this.students().find(s => s._id === studentId);
+    return student ? `${student.fullName} (${student.shortName || '-'})` : '';
+  };
+
+  /**
+   * ✅ Display Function untuk Coach
+   */
+  displayCoachFn = (coachId: string): string => {
+    if (!coachId) return '';
+    const coach = this.coaches().find(c => c._id === coachId);
+    return coach ? coach.fullName : '';
+  };
+
+  // ==================== EVENT HANDLERS ====================
+
+
+
+
+  // ==================== EVENT HANDLERS ====================
+
+  /**
+   * ✅ Handle Student Selection
+   */
+  onStudentSelected(studentId: string): void {
+    if (studentId) {
+      this.formData.studentId = studentId;
+      this.isStudentLocked = true; // kunci input setelah pilih
+
+      const student = this.students().find(s => s._id === studentId);
+      if (student) {
+        this.formData.program = student.programType || '';
+        this.formData.programCategory = student.programCategory || '';
+      }
+    }
+  }
+
+
+  /**
+   * ✅ Handle Coach Selection
+   */
+  onCoachSelected(coachId: string): void {
+    if (coachId) {
+      this.formData.coachId = coachId;
+      this.isCoachLocked = true;
+    }
+  }
+
+
+  // Tambahkan properti ini di dalam ScheduleComponent
+  displayedColumns: string[] = [
+    'date',
+    'type',
+    'student',
+    'coach',
+    'program',
+    'status',
+    'actions'
+  ];
+
+  // ==================== FILTERS ====================
+
+
+  // ==================== USER SIGNALS ====================
+  currentUser = signal<User | null>(null);
+  userRole = signal<string>('guest');
+  isAdmin = signal<boolean>(false);
+  isCoach = signal<boolean>(false);
+
+  // ==================== VIEW SIGNALS ====================
+  viewMode = signal<'calendar' | 'list'>('calendar');
+  // Contoh auto-generate nama kelas berdasarkan tipe dan waktu sekarang
+  generateGroupName(): string {
+    const prefix = this.scheduleType() === 'semiPrivate' ? 'Semi Private' : 'Group';
+    const dateSuffix = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const uniqueSuffix = Math.floor(Math.random() * 1000);
+    const randomSuffix = uniqueSuffix.toString().padStart(3, '0');
+    return `${prefix} ${dateSuffix} ${randomSuffix}`;
+  }
+
+  // ==================== COMPUTED PROPERTIES ====================
+  calendarDays = computed(() => {
+    try {
+      return this.generateCalendarDays();
+    } catch (error) {
+      console.error('❌ Error generating calendar days:', error);
+      return [];
+    }
+  });
+
+  filteredSchedules = computed(() => {
+    try {
+      let filtered = this.schedules() || [];
+
+      const currentUserValue = this.currentUser();
+      const activeCoachFilter =
+        this.filterCoach() ||
+        (this.isCoach() && currentUserValue?.coachId
+          ? this.extractId(currentUserValue.coachId)
+          : null);
+
+      // Filter by coach
+      if (activeCoachFilter) {
+        filtered = filtered.filter(s => {
+          if (s.scheduleType === 'private') {
+            const scheduleCoachId = this.extractId(s.coachId);
+            return scheduleCoachId?.toString() === activeCoachFilter;
+          } else {
+            return s.coaches?.some(c => c._id === activeCoachFilter) || false;
+          }
+        });
+      }
+
+      // Filter by program name
+      if (this.filterProgram() && this.filterProgram() !== 'all') {
+        filtered = filtered.filter(s => s.program === this.filterProgram());
+      }
+
+      // Filter by scheduleType
+      if (this.filterScheduleType() && this.filterScheduleType() !== 'all') {
+        filtered = filtered.filter(s => s.scheduleType === this.filterScheduleType());
+      }
+
+      // Filter by status
+      if (this.filterStatus() && this.filterStatus() !== 'all') {
+        filtered = filtered.filter(s => s.status === this.filterStatus());
+      }
+
+      // ✅ TAMBAHKAN: Filter by date range
+      const dateFrom = this.filterDateFrom();
+      const dateTo = this.filterDateTo();
+
+      if (dateFrom || dateTo) {
+        filtered = filtered.filter(s => {
+          if (!s.date) return false;
+
+          try {
+            const scheduleDate = new Date(s.date);
+            scheduleDate.setHours(0, 0, 0, 0); // Reset time untuk comparison
+
+            // Filter dari tanggal
+            if (dateFrom) {
+              const fromDate = new Date(dateFrom);
+              fromDate.setHours(0, 0, 0, 0);
+              if (scheduleDate < fromDate) return false;
+            }
+
+            // Filter sampai tanggal
+            if (dateTo) {
+              const toDate = new Date(dateTo);
+              toDate.setHours(23, 59, 59, 999);
+              if (scheduleDate > toDate) return false;
+            }
+
+            return true;
+          } catch (error) {
+            console.error('Error parsing date:', error);
+            return false;
+          }
+        });
+      }
+
+      return filtered;
+    } catch (error) {
+      console.error('❌ Error in filteredSchedules:', error);
+      return [];
+    }
+  });
+
+
+
+  /**
+   * ✅ Method untuk mendapatkan display text di autocomplete
+   */
+  getCoachDisplayName(coach: any): string {
+    return `${coach.fullName}${coach.phone ? ` (${coach.phone})` : ''}`;
+  }
+
+  /**
+   * ✅ Method untuk mendapatkan display text siswa
+   */
+  getStudentDisplayName(student: any): string {
+    return `${student.fullName}${student.shortName ? ` (${student.shortName})` : ''}`;
+  }
+
+  /**
+   * ✅ Handle coach selection di autocomplete
+   */
+
+
+  /**
+   * ✅ Handle student selection di autocomplete (private)
+   */
+
+
+  /**
+   * ✅ Handle toggle student di selection list (semi-private & group)
+   */
+  toggleStudentSelection(studentId: string): void {
+    const current = this.selectedStudents();
+    const index = current.indexOf(studentId);
+
+    if (index === -1) {
+      this.selectedStudents.set([...current, studentId]);
+    } else {
+      this.selectedStudents.set(current.filter(id => id !== studentId));
+    }
+
+    // Reset search field
+    this.studentSearchControl.setValue('', { emitEvent: false });
+  }
+
+  /**
+   * ✅ Handle toggle coach di selection list (semi-private & group)
+   */
+  toggleCoachSelection(coachId: string): void {
+    const current = this.selectedCoaches();
+    const index = current.indexOf(coachId);
+
+    if (index === -1) {
+      this.selectedCoaches.set([...current, coachId]);
+    } else {
+      this.selectedCoaches.set(current.filter(id => id !== coachId));
+    }
+
+    // Reset search field
+    this.coachSearchControl.setValue('', { emitEvent: false });
+  }
+  // Quick date filter presets
+  setDateFilter(preset: 'today' | 'week' | 'month' | 'all'): void {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    switch (preset) {
+      case 'today':
+        // Filter hari ini saja
+        this.filterDateFrom.set(today);
+        this.filterDateTo.set(today);
+        break;
+
+      case 'week':
+        // Awal minggu (Senin)
+        const startOfWeek = new Date(today);
+        const day = startOfWeek.getDay();
+        const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+        startOfWeek.setDate(diff);
+
+        // Akhir minggu (Minggu)
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(startOfWeek.getDate() + 6);
+
+        this.filterDateFrom.set(startOfWeek);
+        this.filterDateTo.set(endOfWeek);
+        break;
+
+      case 'month':
+        // Awal bulan
+        const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+        // Akhir bulan
+        const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+
+        this.filterDateFrom.set(startOfMonth);
+        this.filterDateTo.set(endOfMonth);
+        break;
+
+      case 'all':
+        // Reset filter date (tampilkan semua)
+        this.filterDateFrom.set(null);
+        this.filterDateTo.set(null);
+        break;
+
+      default:
+        break;
+    }
+  }
+
+
+
+
+
+  // ==================== CONSTANTS ====================
+  programs = [
+    'Aquatike', 'Beginner', 'Teen & Adult', 'Therapy', 'Preschool'
+  ];
+  setFilterProgramType(type: 'all' | 'private' | 'semiPrivate' | 'group'): void {
+    this.filterScheduleType.set(type);
+  }
+
+  // Method untuk clear semua filter
+  clearFilters(): void {
+    this.filterCoach.set('');
+    this.filterProgram.set('');
+    this.filterStatus.set('');
+    this.filterScheduleType.set('all');
+  }
+  statusOptions = [
+    { value: 'scheduled', label: 'Terjadwal', color: '#3b6fad' },
+    { value: 'completed', label: 'Selesai', color: '#4caf50' },
+    { value: 'cancelled', label: 'Dibatalkan', color: '#f44336' },
+    { value: 'rescheduled', label: 'Dijadwalkan Ulang', color: '#ff9800' },
+    { value: 'archived', label: 'Arsip', color: '#9e9e9e' }
+  ];
+
+  // ==================== FORM DATA ====================
+  formData: Partial<Schedule> = this.getInitialFormData();
+
+  reminderSettings: ReminderSettings = {
+    enabled: true,
+    beforeHours: 24
+  };
+
+  constructor(
+    private scheduleService: ScheduleService,
+    private coachService: CoachService,
+    private studentService: StudentService,
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef,
+    @Inject(PLATFORM_ID) private platformId: Object
+  ) {
+    this.isBrowser = isPlatformBrowser(this.platformId);
+  }
+
+  // ==================== LIFECYCLE ====================
+
+  ngOnInit(): void {
+    try {
+      const user = this.authService.getUser() as User;
+      this.currentUser.set(user);
+      this.userRole.set(user?.role || 'guest');
+      this.isAdmin.set(user?.role === 'admin' || user?.role === 'superadmin');
+      this.isCoach.set(user?.role === 'coach');
+
+
+
+      if (this.isCoach() && user?.coachId) {
+        const coachId = this.extractId(user.coachId);
+        if (coachId) {
+          this.filterCoach.set(coachId);
+        }
+      }
+
+      this.loadCoaches();
+      this.loadStudents();
+    } catch (error) {
+      console.error('❌ Error in ngOnInit:', error);
+    }
+  }
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+  ngAfterViewInit(): void {
+    if (this.isBrowser) {
+      setTimeout(() => {
+        this.loadSchedules();
+      }, 0);
+    }
+  }
+
+  // ==================== INITIALIZATION ====================
+
+  private getInitialFormData(): Partial<Schedule> {
+    this.repeatWeeks = signal<number>(0); // Default 0 (tidak diulang)
+
+    return {
+      scheduleType: 'private',
+      studentId: '',
+      coachId: '',
+      groupName: '',
+      program: '',
+      programCategory: '',
+      date: new Date(),
+      startTime: '08:00',
+      endTime: '09:00',
+      duration: 60,
+      location: 'Kolam Utama',
+      notes: '',
+      status: 'scheduled',
+      reminderEnabled: true,
+      reminderSent: false
+    };
+  }
+
+  // ==================== HELPER METHODS ====================
+
+  private extractId(value: any): string | null {
+    if (!value) return null;
+    if (typeof value === 'string') return value;
+    if (typeof value === 'object' && value._id) return value._id.toString();
+    return value.toString();
+  }
+
+  /**
+   * ✅ Get students filtered by schedule type - WITH DATABASE FORMAT HANDLING
+   */
+  /**
+   * Get students filtered by schedule type - WITH DATABASE FORMAT HANDLING
+   * ✅ FIXED: Separated semiPrivate and group filters
+   */
+  getFilteredStudents(): Student[] {
+    const allStudents = this.students();
+    const currentScheduleType = this.scheduleType();
+
+
+
+    // DEBUG: Breakdown by normalized type
+    const typeBreakdown: { [key: string]: number } = {
+      'private': 0,
+      'semiPrivate': 0,
+      'group': 0,
+      'unknown': 0
+    };
+
+    allStudents.forEach(s => {
+      const extracted = extractProgramType(s.programType);
+      const normalized = normalizeProgramType(extracted);
+      typeBreakdown[normalized]++;
+    });
+
+
+    // ✅ PRIVATE: Hanya siswa dengan normalized type = 'private'
+    if (currentScheduleType === 'private') {
+      const filtered = allStudents.filter(student => {
+        const extracted = extractProgramType(student.programType);
+        const normalized = normalizeProgramType(extracted);
+        return normalized === 'private';
+      });
+      return filtered;
+    }
+
+    // ✅ SEMI PRIVATE: Hanya siswa dengan normalized type = 'semiPrivate'
+    if (currentScheduleType === 'semiPrivate') {
+      const filtered = allStudents.filter(student => {
+        const extracted = extractProgramType(student.programType);
+        const normalized = normalizeProgramType(extracted);
+        return normalized === 'semiPrivate';
+      });
+      // console.log('✅ Filtered count (SEMI PRIVATE):', filtered.length);
+      return filtered;
+    }
+
+    // ✅ GROUP: Hanya siswa dengan normalized type = 'group'
+    if (currentScheduleType === 'group') {
+      const filtered = allStudents.filter(student => {
+        const extracted = extractProgramType(student.programType);
+        const normalized = normalizeProgramType(extracted);
+        // console.log(`${student.fullName}: ${student.programType} => ${extracted} => ${normalized} ${normalized === 'group' ? '✅' : '❌'}`);
+        return normalized === 'group';
+      });
+      // console.log('✅ Filtered count (GROUP):', filtered.length);
+      return filtered;
+    }
+
+    // No filter applied
+    console.log('⚠️ No filter applied');
+    return allStudents;
+  }
+
+
+  /**
+   * ✅ Get coaches
+   */
+  getFilteredCoaches(): Coach[] {
+    return this.coaches();
+  }
+
+  /**
+   * ✅ Get program category label
+   */
+  getProgramCategoryLabel(student: Student): string {
+    return getProgramTypeLabel(student.programType);
+  }
+
+  /**
+   * ✅ Get student count by normalized type
+   */
+  getStudentCountByType(typeFilter: 'private' | 'semi private' | 'group'): number {
+    const count = this.students().filter(s => {
+      const extracted = extractProgramType(s.programType);
+      const normalized = normalizeProgramType(extracted);
+      return normalized === typeFilter;
+    }).length;
+
+    console.log(`📊 Students with type "${typeFilter}":`, count);
+    return count;
+  }
+
+  private toLocalDateString(date: Date | string): string {
+    const d = new Date(date);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  formatShortDate(date: Date | string | undefined): string {
+    try {
+      if (!date) return '';
+      const d = new Date(date);
+
+      if (isNaN(d.getTime())) return '';
+
+      return d.toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    } catch (error) {
+      console.error('❌ Error:', error);
+      return '';
+    }
+  }
+
+  private showSweetAlert(config: any): Promise<any> {
+    if (!this.isBrowser || typeof window === 'undefined') {
+      console.warn('SweetAlert skipped - not in browser');
+      return Promise.resolve({ isConfirmed: false });
+    }
+
+    try {
+      return Swal.fire(config);
+    } catch (error) {
+      console.error('SweetAlert error:', error);
+      return Promise.resolve({ isConfirmed: false });
+    }
+  }
+
+  private mapProgramType(programTypeField: string): string {
+    const extracted = extractProgramType(programTypeField);
+    const normalized = normalizeProgramType(extracted);
+
+    const mapping: { [key: string]: string } = {
+      'private': 'Private Training',
+      'semiPrivate': 'Semi Private Training',
+      'group': 'Group Class'
+    };
+
+    const mapped = mapping[normalized] || 'Private Training';
+
+
+    return mapped;
+  }
+
+  // ==================== PERMISSION CHECKS ====================
+
+  canCreateSchedule(): boolean {
+    return this.isAdmin();
+  }
+
+  canEditSchedule(schedule: Schedule): boolean {
+    if (this.isAdmin()) return true;
+
+    if (this.isCoach()) {
+      const userCoachId = this.extractId(this.currentUser()?.coachId);
+
+      if (schedule.scheduleType === 'private') {
+        const scheduleCoachId = this.extractId(schedule.coachId);
+        return scheduleCoachId === userCoachId;
+      } else {
+        return schedule.coaches?.some(c => c._id === userCoachId) || false;
+      }
+    }
+
+    return false;
+  }
+
+  canDeleteSchedule(schedule: Schedule): boolean {
+    return this.isAdmin();
+  }
+
+  // ==================== DATA LOADING ====================
+
+  loadSchedules(): void {
+    if (!this.isBrowser) {
+      console.log('⏭️ Skipping schedule load - not in browser');
+      return;
+    }
+
+    try {
+      this.isLoading.set(true);
+
+      const currentMonthValue = this.currentMonth();
+      if (!currentMonthValue) {
+        console.error('Current month is undefined');
+        this.isLoading.set(false);
+        return;
+      }
+
+      const year = currentMonthValue.getFullYear();
+      const month = currentMonthValue.getMonth();
+
+      const startDate = new Date(year, month, 1, 0, 0, 0);
+      const endDate = new Date(year, month + 1, 0, 23, 59, 59);
+
+      const formatDateQuery = (date: Date): string => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      };
+
+      const startDateStr = formatDateQuery(startDate);
+      const endDateStr = formatDateQuery(endDate);
+
+
+
+      this.scheduleService.getSchedulesByDateRange(startDateStr, endDateStr).subscribe({
+        next: (response) => {
+
+          let schedules: Schedule[] = [];
+
+          if (response?.data) {
+            if (Array.isArray(response.data)) {
+              schedules = response.data;
+            } else if (typeof response.data === 'object') {
+              schedules = [response.data as Schedule];
+            }
+          }
+
+
+          const normalized = schedules.map((s: Schedule) => ({
+            ...s,
+            coachId:
+              s.scheduleType === 'private'
+                ? this.extractId(s.coachId) || s.coachId
+                : s.coachId,
+            studentId:
+              s.scheduleType === 'private'
+                ? this.extractId(s.studentId) || s.studentId
+                : s.studentId
+          }));
+
+          this.schedules.set(normalized);
+          this.isLoading.set(false);
+        },
+        error: (error) => {
+          console.error('❌ Error:', error);
+          this.schedules.set([]);
+          this.isLoading.set(false);
+
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error!',
+            text: error?.error?.message || error?.message || 'Gagal mengambil jadwal',
+            confirmButtonColor: '#3b6fad'
+          });
+        }
+      });
+    } catch (error) {
+      console.error('❌ Exception:', error);
+      this.isLoading.set(false);
+      this.schedules.set([]);
+    }
+  }
+
+  // ✅ Load all coaches without pagination (for stats calculation)
+  loadCoaches(): void {
+
+    this.coachService.getAllCoachesSimple()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (coaches: Coach[]) => {
+          // Filter only active coaches if needed
+          const activeCoaches = coaches.filter(c => c.status === 'Aktif');
+
+          this.coaches.set(activeCoaches);
+        },
+        error: (error) => {
+          console.error('❌ Error loading coaches:', error);
+          this.coaches.set([]);
+          // Show error toast/notification here
+        }
+      });
+  }
+
+
+  // src/app/pages/sidebar/schedule/schedule.ts - FIX
+
+  // ✅ Di bagian loadStudents() atau di mana pun getStudents() dipanggil
+
+  // Fix untuk loadStudents() - CORRECTED
+
+  loadStudents(): void {
+    try {
+
+      // ✅ Gunakan getAllStudentsSimple() yang return Student[]
+      this.studentService.getAllStudentsSimple().subscribe({
+        next: (students: Student[]) => {
+          const active = (students || []).filter((s: Student) => s.status === 'Aktif');
+          this.students.set(active);
+
+
+        },
+        error: (error) => {
+          console.error('❌ Error loading students:', error);
+          this.students.set([]);
+        }
+      });
+    } catch (error) {
+      console.error('❌ Exception:', error);
+      this.students.set([]);
+    }
+  }
+
+
+
+  // ==================== CALENDAR METHODS ====================
+
+  generateCalendarDays(): CalendarDay[] {
+    try {
+      const currentMonthValue = this.currentMonth();
+      if (!currentMonthValue) return [];
+
+      const year = currentMonthValue.getFullYear();
+      const month = currentMonthValue.getMonth();
+
+      const firstDay = new Date(year, month, 1);
+      const startDate = new Date(firstDay);
+      startDate.setDate(startDate.getDate() - firstDay.getDay());
+
+      const days: CalendarDay[] = [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const schedules = this.filteredSchedules() || [];
+
+      for (let i = 0; i < 42; i++) {
+        const currentDate = new Date(startDate);
+        currentDate.setDate(startDate.getDate() + i);
+
+        const currentDateStr = this.toLocalDateString(currentDate);
+
+        const daySchedules = schedules.filter(s => {
+          if (!s || !s.date) return false;
+          try {
+            return this.toLocalDateString(s.date) === currentDateStr;
+          } catch {
+            return false;
+          }
+        });
+
+        days.push({
+          date: currentDate,
+          dayNumber: currentDate.getDate(),
+          isCurrentMonth: currentDate.getMonth() === month,
+          isToday: currentDate.toDateString() === today.toDateString(),
+          schedules: daySchedules
+        });
+      }
+
+      return days;
+    } catch (error) {
+      console.error('❌ Error:', error);
+      return [];
+    }
+  }
+
+  previousMonth(): void {
+    try {
+      const newDate = new Date(this.currentMonth());
+      newDate.setMonth(newDate.getMonth() - 1);
+      this.currentMonth.set(newDate);
+      this.loadSchedules();
+    } catch (error) {
+      console.error('❌ Error:', error);
+    }
+  }
+
+  nextMonth(): void {
+    try {
+      const newDate = new Date(this.currentMonth());
+      newDate.setMonth(newDate.getMonth() + 1);
+      this.currentMonth.set(newDate);
+      this.loadSchedules();
+    } catch (error) {
+      console.error('❌ Error:', error);
+    }
+  }
+
+  goToToday(): void {
+    try {
+      this.currentMonth.set(new Date());
+      this.loadSchedules();
+    } catch (error) {
+      console.error('❌ Error:', error);
+    }
+  }
+
+  selectDate(date: Date): void {
+    this.selectedDate.set(date);
+  }
+
+  // ==================== SCHEDULE TYPE MANAGEMENT ====================
+
+  /**
+   * ✅ Switch schedule type
+   */
+  switchScheduleType(type: 'private' | 'group' | 'semiPrivate'): void {
+    this.scheduleType.set(type);
+    if (type === 'group') {
+      this.selectedCoaches.set([]);
+      this.selectedStudents.set([]);
+      this.groupName.set(this.generateGroupName());
+
+      this.formData.studentId = '';
+      this.formData.coachId = '';
+    } else if (type === 'semiPrivate') {
+      this.selectedCoaches.set([]);
+      this.selectedStudents.set([]);
+      this.groupName.set(this.generateGroupName());
+
+
+      this.formData.studentId = '';
+      this.formData.coachId = '';
+
+    } else {
+      this.selectedCoaches.set([]);
+      this.selectedStudents.set([]);
+      this.groupName.set(this.generateGroupName());
+
+    }
+
+    this.cdr?.markForCheck?.();
+  }
+
+  /**
+   * ✅ Toggle coach selection
+   */
+
+
+  isCoachSelected(coachId: string): boolean {
+    return this.selectedCoaches().includes(coachId);
+  }
+
+  /**
+   * ✅ Toggle student selection
+   */
+
+
+  isStudentSelected(studentId: string): boolean {
+    return this.selectedStudents().includes(studentId);
+  }
+
+  // ==================== MODAL METHODS ====================
+
+  openCreateModal(): void {
+    if (!this.canCreateSchedule()) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Akses Ditolak',
+        text: 'Anda tidak memiliki akses untuk membuat jadwal!',
+        confirmButtonColor: '#3b6fad'
+      });
+      return;
+    }
+
+    this.isStudentLocked = false;
+    this.isCoachLocked = false;
+    this.studentSearchControl.setValue('', { emitEvent: false });
+    this.coachSearchControl.setValue('', { emitEvent: false });
+    try {
+      const dateStr = this.toLocalDateString(this.selectedDate());
+
+      this.formData = {
+        ...this.getInitialFormData(),
+        date: dateStr as any
+      };
+
+      this.scheduleType.set('private');
+      this.selectedCoaches.set([]);
+      this.selectedStudents.set([]);
+      this.groupName.set(this.generateGroupName());
+
+
+      this.modalMode.set('create');
+      this.showModal.set(true);
+    } catch (error) {
+      console.error('❌ Error:', error);
+    }
+  }
+
+  /**
+   * Open edit modal - FIXED: Support for 3 schedule types (private, semiPrivate, group)
+   */
+  openEditModal(schedule: Schedule): void {
+    this.repeatWeeks.set(0); // ✅ Reset ke 0
+
+    if (!this.canEditSchedule(schedule)) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Akses Ditolak',
+        text: 'Anda tidak memiliki akses untuk mengedit jadwal ini!',
+        confirmButtonColor: '#3b6fad'
+      });
+      return;
+    }
+
+    try {
+      this.selectedSchedule.set(schedule);
+      const dateStr = this.toLocalDateString(schedule.date);
+
+      // ✅ PRIVATE SCHEDULE (unchanged)
+      if (schedule.scheduleType === 'private') {
+        this.studentSearchControl.setValue(this.formData.studentId as string, { emitEvent: false });
+        this.coachSearchControl.setValue(this.formData.coachId as string, { emitEvent: false });
+        this.isStudentLocked = true;
+        this.isCoachLocked = true;
+        this.scheduleType.set('private');
+        this.formData = {
+          ...schedule,
+          studentId: this.extractId(schedule.studentId) || '',
+          coachId: this.extractId(schedule.coachId) || '',
+          date: dateStr as any,
+          startTime: schedule.startTime || '08:00',
+          endTime: schedule.endTime || '09:00',
+          duration: schedule.duration || 60,
+          location: schedule.location || 'Kolam Utama',
+          program: schedule.program || '',
+          programCategory: schedule.programCategory || '',
+          status: schedule.status || 'scheduled',
+          notes: schedule.notes || '',
+          reminderEnabled: schedule.reminderEnabled ?? false,
+          reminderSent: schedule.reminderSent || false
+        };
+      }
+      // ✅ SEMI PRIVATE SCHEDULE - FIXED
+      else if (schedule.scheduleType === 'semiPrivate') {
+        this.scheduleType.set('semiPrivate');
+        this.groupName.set(schedule.groupName || '');
+
+        // ✅ DEBUG: Lihat data mentah dari backend
+        console.log('🔍 RAW Schedule Data:', schedule);
+        console.log('🔍 RAW Coaches:', schedule.coaches);
+        console.log('🔍 RAW Students:', schedule.students);
+        console.log('🔍 Coaches type:', typeof schedule.coaches);
+        console.log('🔍 Coaches is array?', Array.isArray(schedule.coaches));
+
+        // Cek property di setiap coach
+        if (schedule.coaches && schedule.coaches.length > 0) {
+          console.log('🔍 First coach:', schedule.coaches[0]);
+          console.log('🔍 First coach keys:', Object.keys(schedule.coaches[0]));
+        }
+
+        // Try mapping dengan _id
+        const coachIds = schedule.coaches
+          ?.map(c => {
+            console.log('🔍 Mapping coach:', c, '→ _id:', c._id);
+            return c._id;
+          })
+          .filter((id): id is string => !!id) || [];
+
+        const studentIds = schedule.students
+          ?.map(s => {
+            console.log('🔍 Mapping student:', s, '→ _id:', s._id);
+            return s._id;
+          })
+          .filter((id): id is string => !!id) || [];
+
+        console.log('📝 Final extracted IDs:', {
+          coachIds,
+          studentIds
+        });
+
+        this.selectedCoaches.set(coachIds);
+        this.selectedStudents.set(studentIds);
+        this.formData = {
+          ...schedule,
+          date: dateStr as any,
+          startTime: schedule.startTime || '08:00',
+          endTime: schedule.endTime || '09:00',
+          duration: schedule.duration || 60,
+          location: schedule.location || 'Kolam Utama',
+          program: schedule.program || '',
+          programCategory: schedule.programCategory || '',
+          status: schedule.status || 'scheduled',
+          notes: schedule.notes || '',
+          reminderEnabled: schedule.reminderEnabled ?? false
+        };
+
+        // ✅ Force change detection after modal opens
+        setTimeout(() => {
+          this.cdr.detectChanges();
+          console.log('✅ Semi Private Modal Ready');
+          console.log('   Selected Coaches:', this.selectedCoaches());
+          console.log('   Selected Students:', this.selectedStudents());
+        }, 100);
+      }
+      // ✅ GROUP SCHEDULE - FIXED
+      else {
+        this.scheduleType.set('group');
+        this.groupName.set(schedule.groupName || '');
+
+        // ✅ FIX: Gunakan 'id' bukan '_id'
+        const coachIds = schedule.coaches
+          ?.map(c => c.id || c._id)  // ✅ Fallback
+          .filter((id): id is string => !!id) || [];
+
+        const studentIds = schedule.students
+          ?.map(s => s._id || s.id)  // ✅ Fallback
+          .filter((id): id is string => !!id) || [];
+
+        console.log('📝 Group Edit - Extracted IDs:', {
+          coachIds,
+          studentIds,
+          originalCoaches: schedule.coaches,
+          originalStudents: schedule.students
+        });
+
+        // ✅ Set signals
+        this.selectedCoaches.set(coachIds);
+        this.selectedStudents.set(studentIds);
+
+        this.formData = {
+          ...schedule,
+          date: dateStr as any,
+          startTime: schedule.startTime || '08:00',
+          endTime: schedule.endTime || '09:00',
+          duration: schedule.duration || 60,
+          location: schedule.location || 'Kolam Utama',
+          program: schedule.program || '',
+          programCategory: schedule.programCategory || '',
+          status: schedule.status || 'scheduled',
+          notes: schedule.notes || '',
+          reminderEnabled: schedule.reminderEnabled ?? false
+        };
+
+        // ✅ Force change detection
+        setTimeout(() => {
+          this.cdr.detectChanges();
+          console.log('✅ Group Modal Ready');
+          console.log('   Selected Coaches:', this.selectedCoaches());
+          console.log('   Selected Students:', this.selectedStudents());
+        }, 100);
+      }
+
+      this.modalMode.set('edit');
+      this.showModal.set(true);
+    } catch (error) {
+      console.error('❌ Error in openEditModal:', error);
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Gagal membuka form edit: ' + (error as Error).message,
+        confirmButtonColor: '#3b6fad'
+      });
+    }
+  }
+
+
+
+  openViewModal(schedule: Schedule): void {
+    this.selectedSchedule.set(schedule);
+    this.modalMode.set('view');
+    this.showModal.set(true);
+  }
+
+  closeModal(): void {
+    this.showModal.set(false);
+    this.selectedSchedule.set(null);
+    this.scheduleType.set('private');
+    this.selectedCoaches.set([]);
+    this.selectedStudents.set([]);
+    this.groupName.set('');
+    this.formData = this.getInitialFormData();
+  }
+
+
+
+  // ==================== CRUD OPERATIONS ====================
+
+  // Router utama saat tombol Simpan diklik
+  saveSchedule(): void {
+    // Validasi umum dulu
+    if (!this.validateFormBeforeSubmit()) {
+      return;
+    }
+
+    if (this.modalMode() === 'create') {
+      this.createSchedule();
+    } else if (this.modalMode() === 'edit') {
+      this.updateSchedule();
+    }
+  }
+
+
+  /**
+   * ✅ Create schedule
+   */
+  // Modifikasi createSchedule utama
+  createSchedule(): void {
+    this.isLoading.set(true);
+
+    // Ambil jumlah minggu pengulangan
+    const weeksToRepeat = this.repeatWeeks();
+
+    // Jika 0, jalankan logika lama (single create)
+    if (weeksToRepeat === 0) {
+      this.executeCreateSingle();
+      return;
+    }
+
+    // Jika ada pengulangan, jalankan batch create
+    this.executeCreateBatch(weeksToRepeat);
+  }
+  // Core Batch Logic
+  // isFromEdit: flag untuk mengatur pesan sukses
+  private async executeBatchCreate(weeks: number, startIndex: number, isFromEdit: boolean = false) {
+    const baseDate = new Date(this.formData.date as any);
+    let successCount = 0;
+    let failCount = 0;
+
+    // Loop creation
+    // Create: i=0 sampai weeks (misal 0, 1) -> Hari ini & Minggu depan
+    // Edit: i=1 sampai weeks (misal 1) -> Minggu depan saja (krn hari ini sudah diupdate)
+
+    for (let i = startIndex; i <= weeks; i++) {
+      // Hitung tanggal baru
+      const nextDate = new Date(baseDate);
+      nextDate.setDate(baseDate.getDate() + (i * 7));
+
+      // Update form data sementara agar builder mengambil tanggal yang benar
+      this.formData.date = this.toLocalDateString(nextDate) as any;
+
+      try {
+        await this.createSchedulePromise();
+        successCount++;
+      } catch (err) {
+        console.error(`Gagal buat jadwal minggu ke-${i}`, err);
+        failCount++;
+      }
+    }
+
+    // Restore tanggal asli ke form (opsional, biar rapi)
+    this.formData.date = this.toLocalDateString(baseDate) as any;
+
+    // Tentukan pesan akhir
+    if (failCount === 0) {
+      const msg = isFromEdit
+        ? `Jadwal diupdate & ${successCount} jadwal minggu depan berhasil dibuat!`
+        : `Berhasil membuat ${successCount} jadwal.`;
+
+      this.finishAction(msg);
+    } else {
+      this.isLoading.set(false);
+      this.closeModal();
+      this.loadSchedules();
+      this.showSweetAlert({
+        icon: 'warning',
+        title: 'Selesai Sebagian',
+        text: `Berhasil: ${successCount}, Gagal: ${failCount}.`,
+        confirmButtonColor: '#3b6fad'
+      });
+    }
+  }
+
+  // Helper untuk menutup proses
+  private finishAction(message: string) {
+    this.isLoading.set(false);
+    this.closeModal();
+    this.loadSchedules();
+    this.showSweetAlert({
+      icon: 'success',
+      title: 'Sukses!',
+      text: message,
+      timer: 2000,
+      showConfirmButton: false
+    });
+  }
+
+  // Pindahkan logika lama ke method baru 'executeCreateSingle'
+  private executeCreateSingle() {
+    if (this.scheduleType() === 'private') {
+      this.createPrivateSchedule();
+    } else if (this.scheduleType() === 'group') {
+      this.createGroupSchedule();
+    } else {
+      this.createSemiPrivateSchedule();
+    }
+  }
+
+  // Logika BARU: Batch Create untuk pengulangan
+  private async executeCreateBatch(weeks: number) {
+    // Kita akan loop dari 0 (minggu ini) sampai 'weeks' (minggu ke-n)
+    // Total request = 1 (minggu ini) + weeks (minggu depan dst)
+
+    const baseDate = new Date(this.formData.date as any);
+    let successCount = 0;
+    let failCount = 0;
+
+    // Validasi awal (panggil validasi lokal dulu, misal cek field kosong)
+    if (!this.validateFormBeforeSubmit()) {
+      this.isLoading.set(false);
+      return;
+    }
+
+    // Loop creation
+    for (let i = 0; i <= weeks; i++) {
+      // Clone form data
+      const nextDate = new Date(baseDate);
+      nextDate.setDate(baseDate.getDate() + (i * 7)); // Tambah 7 hari per iterasi
+
+      // Update tanggal di formData sementara untuk iterasi ini
+      this.formData.date = this.toLocalDateString(nextDate) as any;
+
+      try {
+        // Kita perlu membungkus createXXXSchedule agar return Promise
+        // Karena fungsi asli pakai .subscribe(), kita perlu modifikasi sedikit 
+        // atau buat helper promise wrapper.
+        await this.createSchedulePromise();
+        successCount++;
+      } catch (err) {
+        console.error(`Gagal buat jadwal minggu ke-${i}`, err);
+        failCount++;
+      }
+    }
+
+    this.isLoading.set(false);
+    this.closeModal();
+    this.loadSchedules(); // Reload data tabel
+
+    // Tampilkan hasil rekap
+    if (failCount === 0) {
+      this.showSweetAlert({
+        icon: 'success',
+        title: 'Selesai!',
+        text: `Berhasil membuat ${successCount} jadwal berulang.`,
+        timer: 2000,
+        showConfirmButton: false
+      });
+    } else {
+      this.showSweetAlert({
+        icon: 'warning',
+        title: 'Selesai Sebagian',
+        text: `Berhasil: ${successCount}, Gagal: ${failCount}. Cek log untuk detail.`,
+        confirmButtonColor: '#3b6fad'
+      });
+    }
+  }
+
+  // Helper untuk validasi (Extract dari fungsi createPrivate/Group yg lama)
+  private validateFormBeforeSubmit(): boolean {
+    // 1. Validasi Private
+    if (this.scheduleType() === 'private') {
+      if (!this.formData.studentId || !this.formData.coachId) {
+        this.showSweetAlert({ icon: 'error', title: 'Data Kurang', text: 'Siswa dan Pelatih wajib dipilih!' });
+        return false;
+      }
+    }
+    // 2. Validasi Group / Semi
+    else {
+      if (this.selectedCoaches().length === 0 || this.selectedStudents().length === 0) {
+        this.showSweetAlert({ icon: 'error', title: 'Data Kurang', text: 'Pilih minimal 1 pelatih dan 1 siswa!' });
+        return false;
+      }
+      if (this.scheduleType() === 'group' && !this.groupName()) {
+        this.showSweetAlert({ icon: 'error', title: 'Data Kurang', text: 'Nama Group Class wajib diisi!' });
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+
+  // Helper Wrapper Promise agar bisa di-await dalam loop
+  // Helper Wrapper Promise
+  private createSchedulePromise(): Promise<any> {
+    return new Promise((resolve, reject) => {
+      let payload: SchedulePayload;
+
+      // Panggil builder yang sesuai
+      if (this.scheduleType() === 'private') {
+        payload = this.buildPrivatePayload();
+      } else if (this.scheduleType() === 'group') {
+        payload = this.buildGroupPayload();
+      } else {
+        payload = this.buildSemiPrivatePayload(); // semiPrivate
+      }
+
+      // Eksekusi API
+      this.scheduleService.createSchedule(payload).subscribe({
+        next: (res) => resolve(res),
+        error: (err) => reject(err)
+      });
+    });
+  }
+
+
+  // ==================== PAYLOAD BUILDERS (FIXED _id) ====================
+
+  // 1. Build Private Payload
+  private buildPrivatePayload(): SchedulePayload {
+    // Ganti s.id dengan s._id
+    const student = this.students().find(s => s._id === this.formData.studentId);
+    const coach = this.coaches().find(c => c._id === this.formData.coachId);
+
+    const mappedProgram = this.mapProgramType(student?.programType || 'private');
+
+    return {
+      scheduleType: 'private',
+      groupName: this.formData.groupName,
+      studentId: student?._id, // Gunakan _id
+      coachId: coach?._id,     // Gunakan _id
+      coachPhone: coach?.phone,
+      date: this.formData.date as any,
+      startTime: this.formData.startTime || '08:00',
+      endTime: this.formData.endTime || '09:00',
+      program: mappedProgram,
+      location: this.formData.location || 'Kolam Utama',
+      status: (this.formData.status as any) || 'scheduled',
+      notes: this.formData.notes || '',
+      reminderEnabled: this.formData.reminderEnabled !== false
+    };
+  }
+
+  // 2. Build Semi Private Payload
+  private buildSemiPrivatePayload(): any {
+    // 1. Ambil data lengkap (bukan cuma ID)
+    const fullCoaches = this.getSelectedCoachesFullObjects();
+    const fullStudents = this.getSelectedStudentsFullObjects();
+
+    return {
+      scheduleType: 'semiPrivate',
+      groupName: this.groupName(), // Nama grup
+
+      // ✅ KIRIM OBJECT LENGKAP (ada _id)
+      coaches: fullCoaches,
+      students: fullStudents,
+
+      // Data standar lainnya
+      program: 'Semi Private Training',
+      programCategory: 'Semi Private',
+      date: this.formData.date,
+      startTime: this.formData.startTime,
+      endTime: this.formData.endTime,
+      duration: this.formData.duration,
+      location: this.formData.location,
+      status: this.formData.status,
+      notes: this.formData.notes,
+      reminderEnabled: this.formData.reminderEnabled
+    };
+  }
+
+
+  // 3. Build Group Payload
+  private buildGroupPayload(): any {
+    // 1. Ambil data lengkap
+    const fullCoaches = this.getSelectedCoachesFullObjects();
+    const fullStudents = this.getSelectedStudentsFullObjects();
+
+    return {
+      scheduleType: 'group',
+      groupName: this.groupName(),
+
+      // ✅ KIRIM OBJECT LENGKAP (ada _id)
+      coaches: fullCoaches,
+      students: fullStudents,
+
+      // Data standar
+      program: 'Group Class',
+      programCategory: 'Group',
+      date: this.formData.date,
+      startTime: this.formData.startTime,
+      endTime: this.formData.endTime,
+      duration: this.formData.duration,
+      location: this.formData.location,
+      status: this.formData.status,
+      notes: this.formData.notes,
+      reminderEnabled: this.formData.reminderEnabled
+    };
+  }
+  // ==========================================
+  // 🔄 FITUR REPLIKASI JADWAL MINGGUAN
+  // ==========================================
+
+  duplicateCurrentWeek(): void {
+    // 1. Tentukan Range Tanggal Minggu Ini (Senin - Minggu)
+    const today = new Date();
+    const dayOfWeek = today.getDay(); // 0 (Sun) - 6 (Sat)
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // Adjust ke Senin
+
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() + diffToMonday);
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+    endOfWeek.setHours(23, 59, 59, 999);
+
+    // 2. Konfirmasi User (PENTING!)
+    this.showSweetAlert({
+      icon: 'question',
+      title: 'Replikasi Jadwal?',
+      text: `Anda akan menduplikasi SEMUA jadwal dari minggu ini (${this.formatShortDate(startOfWeek)} - ${this.formatShortDate(endOfWeek)}) ke minggu depan. Lanjutkan?`,
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Replikasi!',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#3b6fad'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        this.executeReplication(startOfWeek, endOfWeek);
+      }
+    });
+  }
+  // Tambahkan properti ini di dalam class ScheduleComponent
+  showReplicationModal = signal(false);
+  replicationData = {
+    sourceStart: null as Date | null,
+    sourceEnd: null as Date | null,
+    targetStart: null as Date | null
+  };
+
+  // 1. Method Buka Modal
+  openReplicationModal(): void {
+    // Default: Source = Minggu ini, Target = Minggu Depan
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1); // Adjust ke Senin
+
+    const monday = new Date(today.setDate(diff));
+    const sunday = new Date(today.setDate(diff + 6));
+    const nextMonday = new Date(today.setDate(diff + 7));
+
+    this.replicationData = {
+      sourceStart: monday,
+      sourceEnd: sunday,
+      targetStart: nextMonday
+    };
+
+    this.showReplicationModal.set(true);
+  }
+
+  // 2. Method Tutup Modal
+  closeReplicationModal(): void {
+    this.showReplicationModal.set(false);
+  }
+
+  // 3. Eksekusi Replikasi (Custom Range)
+  // 3. Eksekusi Replikasi dengan Pengecekan Duplikasi
+  submitReplication(): void {
+    const { sourceStart, sourceEnd, targetStart } = this.replicationData;
+
+    if (!sourceStart || !sourceEnd || !targetStart) {
+      this.showSweetAlert({ icon: 'warning', title: 'Data Kurang', text: 'Harap isi semua tanggal.' });
+      return;
+    }
+
+    // ============================================================
+    // 🧠 LOGIKA PENYESUAIAN HARI (AUTO-ALIGN)
+    // ============================================================
+
+    // 1. Cek Hari (0 = Minggu, 1 = Senin, dst)
+    const srcDayIdx = sourceStart.getDay();
+    const targetDayIdx = targetStart.getDay();
+
+    // 2. Jika harinya beda, kita geser Target Start agar harinya SAMA dengan Source
+    let adjustedTargetDate = new Date(targetStart);
+    let dayShiftInfo = '';
+
+    if (srcDayIdx !== targetDayIdx) {
+      // Hitung selisih hari untuk mencapai hari yang sama
+      // Rumus: (Src - Target + 7) % 7
+      const daysToAdd = (srcDayIdx - targetDayIdx + 7) % 7;
+
+      // Update Tanggal Target
+      adjustedTargetDate.setDate(adjustedTargetDate.getDate() + daysToAdd);
+
+      const hariSource = this.getDayName(sourceStart);
+      const hariTargetAwal = this.getDayName(targetStart);
+      const hariTargetBaru = this.getDayName(adjustedTargetDate);
+
+      dayShiftInfo = `
+        <div style="background: #fff3cd; padding: 10px; border-radius: 5px; text-align: left; margin-bottom: 10px; font-size: 0.9em;">
+          <strong>⚠️ Penyesuaian Otomatis:</strong><br>
+          Sumber dimulai hari <b>${hariSource}</b>, tapi Target dipilih hari <b>${hariTargetAwal}</b>.<br>
+          Agar jadwal harinya sama, Target digeser ke <b>${hariTargetBaru}, ${this.formatShortDate(adjustedTargetDate)}</b>.
+        </div>
+      `;
+    }
+
+    // 3. Hitung Selisih Hari Baru (Pasti Kelipatan 7)
+    const diffTime = adjustedTargetDate.getTime() - sourceStart.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    this.isLoading.set(true);
+
+    // Ambil Data
+    this.scheduleService.getSchedules().subscribe({
+      next: (allSchedules) => {
+        // Filter Source Range
+        const sourceSchedules = allSchedules.filter((s: any) => {
+          const sDate = new Date(s.date);
+          sDate.setHours(0, 0, 0, 0);
+
+          const start = new Date(sourceStart); start.setHours(0, 0, 0, 0);
+          const end = new Date(sourceEnd); end.setHours(23, 59, 59, 999);
+
+          return sDate >= start && sDate <= end;
+        });
+
+        if (sourceSchedules.length === 0) {
+          this.isLoading.set(false);
+          this.showSweetAlert({ icon: 'info', title: 'Tidak Ada Jadwal', text: 'Tidak ada jadwal ditemukan pada rentang sumber.' });
+          return;
+        }
+
+        // Cek Duplikasi dengan Target Baru
+        const tasks: any[] = [];
+        let skippedCount = 0;
+
+        sourceSchedules.forEach(srcSchedule => {
+          const oldDate = new Date(srcSchedule.date);
+          const targetDate = new Date(oldDate);
+          targetDate.setDate(oldDate.getDate() + diffDays); // ✅ DiffDays sudah kelipatan 7
+
+          if (this.isScheduleExist(allSchedules, srcSchedule, targetDate)) {
+            skippedCount++;
+          } else {
+            const payload = this.prepareReplicationPayload(srcSchedule, targetDate);
+            tasks.push(this.scheduleService.createSchedule(payload));
+          }
+        });
+
+        if (tasks.length === 0) {
+          this.isLoading.set(false);
+          this.showSweetAlert({
+            icon: 'warning',
+            title: 'Semua Terlewati',
+            text: `Semua ${skippedCount} jadwal sudah ada di tanggal target.`
+          });
+          return;
+        }
+
+        // Konfirmasi dengan Info Pergeseran Hari
+        this.showSweetAlert({
+          icon: 'question',
+          title: 'Konfirmasi Replikasi',
+          html: `
+            ${dayShiftInfo}
+            <p>Total Sumber: <b>${sourceSchedules.length}</b></p>
+            <p style="color: green">Akan dibuat: <b>${tasks.length}</b></p>
+            <p style="color: red">Duplikat dilewati: <b>${skippedCount}</b></p>
+          `,
+          showCancelButton: true,
+          confirmButtonText: 'Ya, Lanjutkan',
+          confirmButtonColor: '#3b6fad'
+        }).then((res) => {
+          if (res.isConfirmed) {
+            this.executeForkJoin(tasks);
+          } else {
+            this.isLoading.set(false);
+          }
+        });
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        console.error(err);
+      }
+    });
+  }
+
+  // Helper kecil untuk nama hari (opsional, sesuaikan dengan locale Anda)
+  private getDayName(date: Date): string {
+    return date.toLocaleDateString('id-ID', { weekday: 'long' });
+  }
+
+
+  // Helper: Eksekusi Request Paralel
+  private executeForkJoin(tasks: any[]) {
+    this.isLoading.set(true); // Pastikan loading
+    forkJoin(tasks).subscribe({
+      next: (results) => {
+        this.isLoading.set(false);
+        this.closeReplicationModal();
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Sukses!',
+          text: `Berhasil menyalin ${results.length} jadwal baru.`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+        this.loadSchedules();
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.showSweetAlert({ icon: 'error', title: 'Gagal', text: 'Terjadi kesalahan saat replikasi.' });
+      }
+    });
+  }
+
+  // Helper: Cek apakah jadwal identik sudah ada di target
+  private isScheduleExist(allSchedules: any[], src: any, targetDate: Date): boolean {
+    const targetDateStr = this.toLocalDateString(targetDate); // YYYY-MM-DD
+
+    // Cari jadwal di database (allSchedules) yang:
+    // 1. Tanggalnya sama dengan Target Date
+    // 2. Jam Mulainya sama
+    // 3. Pelatihnya sama (Untuk mencegah bentrok/double booking coach)
+
+    return allSchedules.some(existing => {
+      const existingDateStr = this.toLocalDateString(new Date(existing.date));
+
+      // Cek Tanggal & Jam
+      if (existingDateStr !== targetDateStr) return false;
+      if (existing.startTime !== src.startTime) return false;
+
+      // Cek Kesamaan Pelatih (Logic Kunci)
+      // Kita anggap duplikat jika Pelatih Utama-nya sama di jam yang sama
+
+      // Ambil list ID pelatih dari Existing
+      const existingCoachIds = this.extractCoachIds(existing);
+      // Ambil list ID pelatih dari Source
+      const srcCoachIds = this.extractCoachIds(src);
+
+      // Cek apakah ada irisan (intersection) pelatih
+      // Jika ada 1 saja pelatih yang sama di jam yang sama, kita anggap duplikat/bentrok
+      const hasSameCoach = existingCoachIds.some(id => srcCoachIds.includes(id));
+
+      return hasSameCoach;
+    });
+  }
+
+  // Helper Kecil untuk ekstrak ID Coach dari berbagai struktur data
+  private extractCoachIds(schedule: any): string[] {
+    if (schedule.scheduleType === 'private') {
+      // Handle object populated atau string ID
+      return [schedule.coachId?._id || schedule.coachId].filter(id => !!id);
+    } else {
+      // Handle array populated atau array string
+      if (!schedule.coaches) return [];
+      return schedule.coaches.map((c: any) => c._id || c.id || c).filter((id: any) => !!id);
+    }
+  }
+
+
+  // 4. Proses Batch (Helper)
+  private processBatchReplication(schedules: any[], diffDays: number) {
+    const tasks = schedules.map(schedule => {
+      const oldDate = new Date(schedule.date);
+      const newDate = new Date(oldDate);
+      newDate.setDate(oldDate.getDate() + diffDays); // Geser tanggal sesuai selisih
+
+      const payload = this.prepareReplicationPayload(schedule, newDate);
+      return this.scheduleService.createSchedule(payload);
+    });
+
+    forkJoin(tasks).subscribe({
+      next: (results) => {
+        this.isLoading.set(false);
+        this.closeReplicationModal();
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Sukses!',
+          text: `Berhasil menyalin ${results.length} jadwal.`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+        this.loadSchedules();
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.showSweetAlert({ icon: 'error', title: 'Gagal', text: 'Terjadi kesalahan saat replikasi.' });
+      }
+    });
+  }
+
+  private executeReplication(start: Date, end: Date) {
+    this.isLoading.set(true);
+
+    // ✅ FIX: Panggil getSchedules() tanpa argumen (atau sesuaikan jika butuh params object)
+    // Kita akan memfilter datanya secara manual di bawah (Client-side filtering)
+    this.scheduleService.getSchedules().subscribe({
+      next: (allSchedules) => {
+
+        // 1. FILTER MANUAL: Ambil hanya jadwal yang ada di range start - end
+        const schedulesToDuplicate = allSchedules.filter((s: any) => {
+          const sDate = new Date(s.date);
+          // Normalisasi jam agar perbandingan akurat
+          sDate.setHours(0, 0, 0, 0);
+
+          const startCmp = new Date(start);
+          startCmp.setHours(0, 0, 0, 0);
+
+          const endCmp = new Date(end);
+          endCmp.setHours(23, 59, 59, 999);
+
+          return sDate >= startCmp && sDate <= endCmp;
+        });
+
+        if (!schedulesToDuplicate || schedulesToDuplicate.length === 0) {
+          this.isLoading.set(false);
+          this.showSweetAlert({
+            icon: 'info',
+            title: 'Kosong',
+            text: `Tidak ada jadwal ditemukan antara tanggal ${this.formatShortDate(start)} - ${this.formatShortDate(end)}.`
+          });
+          return;
+        }
+
+        // 2. Siapkan Array Request (Tasks)
+        const tasks = schedulesToDuplicate.map((schedule: any) => {
+          // Hitung Tanggal Baru (+7 Hari)
+          const oldDate = new Date(schedule.date);
+          const newDate = new Date(oldDate);
+          newDate.setDate(oldDate.getDate() + 7);
+
+          // Siapkan Payload Bersih
+          const payload = this.prepareReplicationPayload(schedule, newDate);
+
+          // Return Observable
+          return this.scheduleService.createSchedule(payload);
+        });
+
+        console.log(`🚀 Memulai replikasi ${tasks.length} jadwal...`);
+
+        // 3. Eksekusi Paralel
+        forkJoin(tasks).subscribe({
+          next: (results) => {
+            this.isLoading.set(false);
+            this.showSweetAlert({
+              icon: 'success',
+              title: 'Selesai!',
+              text: `Berhasil menduplikasi ${results.length} jadwal ke minggu depan.`,
+              timer: 2000,
+              showConfirmButton: false
+            });
+            this.loadSchedules(); // Refresh tampilan
+          },
+          error: (err) => {
+            console.error('Replication Error', err);
+            this.isLoading.set(false);
+            this.showSweetAlert({
+              icon: 'error',
+              title: 'Gagal Sebagian',
+              text: 'Terjadi kesalahan saat proses replikasi. Cek console untuk detail.',
+            });
+            this.loadSchedules();
+          }
+        });
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        console.error('Fetch Error', err);
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal',
+          text: 'Gagal mengambil data jadwal.'
+        });
+      }
+    });
+  }
+
+
+  // Helper: Membersihkan object jadwal lama agar bisa dipakai untuk create baru
+  private prepareReplicationPayload(oldSchedule: any, newDate: Date): any {
+    // Format tanggal ke string YYYY-MM-DD
+    const dateStr = this.toLocalDateString(newDate);
+
+    // Common Base Payload
+    const basePayload = {
+      date: dateStr,
+      startTime: oldSchedule.startTime,
+      endTime: oldSchedule.endTime,
+      duration: oldSchedule.duration,
+      location: oldSchedule.location,
+      status: 'scheduled', // Reset status jadi scheduled
+      notes: oldSchedule.notes,
+      reminderEnabled: oldSchedule.reminderEnabled
+    };
+
+    // Mapping Khusus berdasarkan Tipe
+    if (oldSchedule.scheduleType === 'private') {
+      return {
+        ...basePayload,
+        scheduleType: 'private',
+        // Pastikan ambil ID (handle jika object atau string)
+        studentId: oldSchedule.studentId?._id || oldSchedule.studentId,
+        coachId: oldSchedule.coachId?._id || oldSchedule.coachId,
+        program: oldSchedule.program,
+        programCategory: oldSchedule.programCategory
+      };
+    } else {
+      // Untuk Group / Semi Private
+      // ⚠️ PENTING: Gunakan struktur object lengkap agar ID tidak hilang seperti kasus sebelumnya
+      return {
+        ...basePayload,
+        scheduleType: oldSchedule.scheduleType, // 'group' or 'semiPrivate'
+        groupName: oldSchedule.groupName,
+        program: oldSchedule.program,
+        programCategory: oldSchedule.programCategory,
+
+        // Pastikan Coaches & Students dikirim lengkap dengan _id
+        coaches: oldSchedule.coaches.map((c: any) => ({
+          _id: c._id || c.id,
+          fullName: c.fullName,
+          phone: c.phone
+        })),
+        students: oldSchedule.students.map((s: any) => ({
+          _id: s._id || s.id,
+          fullName: s.fullName,
+          phone: s.phone
+        }))
+      };
+    }
+  }
+
+
+
+  /**
+   * ✅ CREATE PRIVATE SCHEDULE
+   */
+  private createPrivateSchedule(): void {
+    const student = this.students().find(s => s._id === this.formData.studentId);
+    const coach = this.coaches().find(c => c._id === this.formData.coachId);
+
+    if (!student || !coach) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Data Tidak Lengkap',
+        text: 'Siswa atau Pelatih tidak ditemukan!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    if (!this.formData.studentId || !this.formData.coachId) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Validasi Error',
+        text: 'Siswa dan Pelatih harus dipilih!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    const mappedProgram = this.mapProgramType(student.programType);
+
+    const schedulePayload: SchedulePayload = {
+      scheduleType: 'private',
+      groupName: this.formData.groupName,
+      studentId: student._id || '',
+      coachId: coach._id || '',
+      coachPhone: coach.phone || '',
+      date: this.toLocalDateString(this.formData.date as any),
+      startTime: this.formData.startTime || '08:00',
+      endTime: this.formData.endTime || '09:00',
+      program: mappedProgram,
+      location: this.formData.location || 'Kolam Utama',
+      status: (this.formData.status as any) || 'scheduled',
+      notes: this.formData.notes || '',
+      reminderEnabled: this.formData.reminderEnabled !== false
+    };
+
+
+    this.scheduleService.createSchedule(schedulePayload).subscribe({
+      next: (response) => {
+        console.log('✅ Private schedule created:', response);
+
+        this.closeModal();
+        this.isLoading.set(false);
+
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Berhasil!',
+          text: `Private Training untuk ${student.fullName} berhasil dibuat`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+
+        this.loadSchedules();
+      },
+      error: (error) => {
+        console.error('❌ Error creating schedule:', error);
+        this.isLoading.set(false);
+
+        const errorMsg =
+          error?.error?.error || error?.error?.message || error?.message || 'Gagal membuat jadwal';
+
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: errorMsg,
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+
+  // frontend/src/app/pages/sidebar/schedule/schedule.ts
+
+  private createGroupSchedule(): void {
+    const selectedCoaches = this.selectedCoaches();
+    const selectedStudents = this.selectedStudents();
+
+    // Validation
+    if (selectedCoaches.length === 0) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Pilih minimal 1 pelatih untuk group class!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    if (selectedStudents.length === 0) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Pilih minimal 1 siswa untuk group class!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    if (!this.groupName()) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Nama group class wajib diisi!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    // ✅ FIXED: Keep full coach objects
+    const coachesData = this.coaches()
+      .filter(c => selectedCoaches.includes(c._id!));
+
+    // ✅ FIXED: Keep full student objects
+    const studentsData = this.students()
+      .filter(s => selectedStudents.includes(s._id!));
+
+    if (coachesData.length === 0 || studentsData.length === 0) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Data Tidak Lengkap',
+        text: 'Pelatih atau Siswa tidak ditemukan!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    // ✅ FIXED: Now programType exists!
+    const firstStudentProgram = studentsData[0]?.programType;
+    const mappedProgram = this.mapProgramType(firstStudentProgram);
+
+    // ✅ Prepare payload with required fields only
+    const schedulePayload: SchedulePayload = {
+      scheduleType: 'group',
+      groupName: this.groupName(),
+
+      // ✅ Send IDs
+      coachIds: selectedCoaches,
+      studentIds: selectedStudents,
+
+      // ✅ Send coach data with phones
+      coaches: coachesData.map(c => ({
+        _id: c._id!,
+        fullName: c.fullName,
+        phone: c.phone // ✅ Include phone for WhatsApp
+      })),
+
+      // ✅ Send student data WITHOUT phones (privacy)
+      students: studentsData.map(s => ({
+        _id: s._id!,
+        fullName: s.fullName
+        // ⚠️ NO phone - privacy policy
+      })),
+
+      date: this.toLocalDateString(this.formData.date as any),
+      startTime: this.formData.startTime || '08:00',
+      endTime: this.formData.endTime || '09:00',
+      duration: this.calculateDurationTime(
+        this.formData.startTime as string,
+        this.formData.endTime as string
+      ),
+      program: mappedProgram,
+      programCategory: this.formData.programCategory || 'Group',
+      location: this.formData.location || 'Kolam Utama',
+      status: (this.formData.status as any) || 'scheduled',
+      notes: this.formData.notes || '',
+      reminderEnabled: this.formData.reminderEnabled !== false
+    };
+
+
+    this.scheduleService.createSchedule(schedulePayload).subscribe({
+      next: (response) => {
+        console.log('✅ Group schedule created:', response);
+        this.closeModal();
+        this.isLoading.set(false);
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Berhasil!',
+          text: `Group Class berhasil dibuat!`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+        this.loadSchedules();
+      },
+      error: (error: any) => {
+        console.error('❌ Error:', error);
+        this.isLoading.set(false);
+        const errorMsg = error?.error?.error || error?.error?.message || error?.message || 'Gagal membuat group class';
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: errorMsg,
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+  /**
+ * Get formatted student names (shortName) for group/semi-private schedules
+ */
+  /**
+   * Ambil nama lengkap semua coaches, dipisah koma
+   */
+  getCoachNames(coaches: any[]): string {
+    if (!coaches || coaches.length === 0) {
+      return '-';
+    }
+    return coaches
+      .map(c => c.fullName || 'Unknown')
+      .join(', ');
+  }
+  // Helper: Ambil full object coach berdasarkan ID yang dipilih
+  private getSelectedCoachesFullObjects(): any[] {
+    const selectedIds = this.selectedCoaches(); // Array of strings (IDs)
+    // Cari di master data coaches()
+    const foundCoaches = this.coaches().filter(c => selectedIds.includes(c._id || ''));
+
+    // Map agar strukturnya sesuai keinginan backend (Sertakan _id!)
+    return foundCoaches.map(c => ({
+      _id: c._id,
+      fullName: c.fullName,
+      phone: c.phone
+    }));
+  }
+
+  // Helper: Ambil full object student berdasarkan ID yang dipilih
+  private getSelectedStudentsFullObjects(): any[] {
+    const selectedIds = this.selectedStudents(); // Array of strings (IDs)
+    // Cari di master data students()
+    const foundStudents = this.students().filter(s => selectedIds.includes(s._id || ''));
+
+    // Map agar strukturnya sesuai (Sertakan _id!)
+    return foundStudents.map(s => ({
+      _id: s._id,
+      fullName: s.fullName,
+      phone: s.phone || null
+    }));
+  }
+
+  /**
+   * ✅ UNIFIED: Get student short names for ALL schedule types
+   * - Private: single studentId (string)
+   * - Semi/Group: students array
+   */
+  getStudentShortNames(schedule: Schedule): string {
+    // ✅ 1. Handle jika tidak ada students sama sekali
+    if (!schedule.students && !schedule.studentId) {
+      return 'Tidak ada siswa';
+    }
+
+    // ✅ 2. PRIVATE: Handle single studentId (string)
+    if (schedule.scheduleType === 'private' && schedule.studentId) {
+      const student = this.students().find(s => s._id === schedule.studentId);
+      return student?.shortName || student?.fullName || 'Tidak ada siswa';
+    }
+
+    // ✅ 3. Handle jika students adalah string (single ID, not array)
+    if (typeof schedule.students === 'string') {
+      const studentId = schedule.students;
+      const student = this.students().find(s => s._id === studentId);
+      return student?.shortName || student?.fullName || 'Tidak ada siswa';
+    }
+
+    // ✅ 4. SEMI PRIVATE & GROUP: Handle array
+    if (Array.isArray(schedule.students)) {
+      // Handle array kosong
+      if (schedule.students.length === 0) {
+        return 'Tidak ada siswa';
+      }
+
+      const studentNames = schedule.students
+        .map(student => {
+          // Jika element array adalah string (ID)
+          if (typeof student === 'string') {
+            const fullStudent = this.students().find(s => s._id === student);
+            return fullStudent?.shortName || fullStudent?.fullName || null;
+          }
+
+          // Jika element array adalah object
+          if (typeof student === 'object' && student !== null) {
+            const fullStudent = this.students().find(s => s._id === student._id);
+            return fullStudent?.shortName ||
+              student.shortName ||
+              fullStudent?.fullName ||
+              student.fullName ||
+              null;
+          }
+
+          return null;
+        })
+        .filter(name => name !== null && name !== undefined);
+
+      return studentNames.length > 0
+        ? studentNames.join(', ')
+        : 'Tidak ada siswa';
+    }
+
+    // ✅ 5. Fallback
+    return 'Format siswa tidak valid';
+  }
+
+
+  // frontend/src/app/pages/sidebar/schedule/schedule.ts
+
+  /**
+   * ✅ Create Semi-Private Schedule (1 coach, 2-3 students)
+   * Supports WhatsApp reminder to coach
+   */
+  private createSemiPrivateSchedule(): void {
+    console.log('📝 Creating semi-private schedule...');
+
+    const selectedCoaches = this.selectedCoaches();
+    const selectedStudents = this.selectedStudents();
+
+    // ==================== VALIDATION ====================
+
+    // ✅ Validate coach selection
+    if (selectedCoaches.length === 0) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Pilih minimal 1 pelatih untuk semi-private!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+
+    // ✅ Validate student count (2-3 students)
+    if (selectedStudents.length < 2 || selectedStudents.length > 3) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Semi-private harus 2-3 siswa!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    // ✅ Validate group name
+    if (!this.groupName()) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Error',
+        text: 'Nama semi-private wajib diisi!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    // ==================== GET FULL DATA ====================
+
+    // ✅ Get full coach objects (keep programType, phone, etc)
+    const coachesData = this.coaches()
+      .filter(c => selectedCoaches.includes(c._id!));
+
+    // ✅ Get full student objects (keep programType, etc)
+    const studentsData = this.students()
+      .filter(s => selectedStudents.includes(s._id!));
+
+    // ✅ Validate data found
+    if (coachesData.length === 0 || studentsData.length === 0) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Data Tidak Lengkap',
+        text: 'Pelatih atau Siswa tidak ditemukan!',
+        confirmButtonColor: '#3b6fad'
+      });
+      this.isLoading.set(false);
+      return;
+    }
+
+    // ==================== PREPARE PROGRAM DATA ====================
+
+    // ✅ Get program from first student (now programType exists!)
+    const firstStudentProgram = studentsData[0]?.programType;
+    const mappedProgram = this.mapProgramType(firstStudentProgram);
+
+    console.log('📊 Semi-private data:', {
+      coachesId: coachesData[0]._id,
+      coach: coachesData[0].fullName,
+      coachPhone: coachesData[0].phone,
+      students: studentsData.map(s => s.fullName),
+      program: mappedProgram
+    });
+
+    // ==================== BUILD PAYLOAD ====================
+
+    const schedulePayload: SchedulePayload = {
+      scheduleType: 'semiPrivate',
+      groupName: this.groupName(),
+
+      // ✅ Send IDs for database relations
+      coachIds: selectedCoaches,
+      studentIds: selectedStudents,
+
+      // ✅ Send coach data WITH phone (for WhatsApp)
+      coaches: coachesData.map(c => ({
+        _id: c._id!,
+        fullName: c.fullName,
+        phone: c.phone // ✅ Backend needs this for WhatsApp
+      })),
+
+      // ✅ Send student data WITHOUT phone (privacy policy)
+      students: studentsData.map(s => ({
+        _id: s._id!,
+        fullName: s.fullName
+        // ⚠️ NO PHONE - coach tidak boleh tahu nomor siswa
+      })),
+
+      // Schedule details
+      date: this.toLocalDateString(this.formData.date as any),
+      startTime: this.formData.startTime || '08:00',
+      endTime: this.formData.endTime || '09:00',
+      duration: this.calculateDurationTime(
+        this.formData.startTime as string,
+        this.formData.endTime as string
+      ),
+      program: mappedProgram,
+      programCategory: this.formData.programCategory || 'Semi Private',
+      location: this.formData.location || 'Kolam Utama',
+      status: (this.formData.status as any) || 'scheduled',
+      notes: this.formData.notes || '',
+      reminderEnabled: this.formData.reminderEnabled !== false
+    };
+
+    console.log('✅ Semi-private payload:', schedulePayload);
+
+    // ==================== SEND TO BACKEND ====================
+
+    this.scheduleService.createSchedule(schedulePayload).subscribe({
+      next: (response) => {
+        console.log('✅ Semi-private schedule created:', response);
+
+        // Close modal
+        this.closeModal();
+        this.isLoading.set(false);
+
+        // Success notification
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Berhasil!',
+          text: `Jadwal Semi Private berhasil dibuat!`,
+          timer: 3000,
+          showConfirmButton: false
+        });
+
+        // Reload schedule list
+        this.loadSchedules();
+      },
+      error: (error: any) => {
+        console.error('❌ Error creating semi-private:', error);
+        this.isLoading.set(false);
+
+        // Error handling
+        const errorMsg =
+          error?.error?.error ||
+          error?.error?.message ||
+          error?.message ||
+          'Gagal membuat semi-private class';
+
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: errorMsg,
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+  // Core Batch Logic
+  // isFromEdit: flag untuk mengatur pesan sukses
+
+
+  updateSchedule(): void {
+    if (!this.selectedSchedule()?._id) return;
+
+    this.isLoading.set(true);
+    let updatedData: any;
+
+    if (this.isCoach()) {
+      // Coach only update status & notes
+      updatedData = {
+        status: this.formData.status,
+        notes: this.formData.notes
+      };
+      console.log('Coach updating:', updatedData);
+    } else {
+      // Admin: Full access update
+      if (this.scheduleType() === 'private') {
+        // PRIVATE Update
+        const student = this.students().find(s => s._id === this.formData.studentId);
+        const coach = this.coaches().find(c => c._id === this.formData.coachId);
+
+        if (!student || !coach) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Data Tidak Lengkap',
+            text: 'Siswa atau Pelatih tidak ditemukan!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        const mappedProgram = this.mapProgramType(student.programType);
+
+        updatedData = {
+          scheduleType: 'private',
+          studentId: student._id,
+          coachId: coach._id,
+          studentName: student.fullName,
+          studentPhone: student.phone,
+          coachName: coach.fullName,
+          coachPhone: coach.phone,
+          date: this.toLocalDateString(this.formData.date as any),
+          startTime: this.formData.startTime || '08:00',
+          endTime: this.formData.endTime || '09:00',
+          program: mappedProgram,
+          programCategory: student.programCategory,
+          location: this.formData.location || 'Kolam Utama',
+          status: this.formData.status || 'scheduled',
+          notes: this.formData.notes || '',
+          reminderEnabled: this.formData.reminderEnabled ?? false
+        };
+
+        console.log('Admin updating PRIVATE schedule:', updatedData);
+      } else if (this.scheduleType() === 'semiPrivate') {
+        // ✅ SEMI PRIVATE Update
+        const selectedCoaches = this.selectedCoaches();
+        const selectedStudents = this.selectedStudents();
+
+        if (selectedCoaches.length === 0) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error',
+            text: 'Pilih minimal 1 pelatih untuk Semi Private!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        if (selectedStudents.length === 0) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error',
+            text: 'Pilih minimal 1 siswa untuk Semi Private!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        if (!this.groupName()) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error',
+            text: 'Nama Semi Private wajib diisi!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        const coachesData = this.coaches()
+          .filter(c => selectedCoaches.includes(c._id!))
+          .map(c => ({ _id: c._id, fullName: c.fullName, phone: c.phone }));
+
+        const studentsData = this.students()
+          .filter(s => selectedStudents.includes(s._id!))
+          .map(s => ({ _id: s._id, fullName: s.fullName, phone: s.phone }));
+
+        if (coachesData.length === 0 || studentsData.length === 0) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Data Tidak Lengkap',
+            text: 'Pelatih atau Siswa tidak ditemukan!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        // ✅ FIXED: Add default value
+        const firstStudentProgram = this.students().find(s => selectedStudents.includes(s._id!))?.programType || '';
+        const mappedProgram = this.mapProgramType(firstStudentProgram);
+        updatedData = {
+          scheduleType: 'semiPrivate',
+          groupName: this.groupName(),
+          coachIds: selectedCoaches,
+          studentIds: selectedStudents,
+          coaches: coachesData,
+          students: studentsData,
+          date: this.toLocalDateString(this.formData.date as any),
+          startTime: this.formData.startTime || '08:00',
+          endTime: this.formData.endTime || '09:00',
+          duration: this.calculateDurationTime(this.formData.startTime as string, this.formData.endTime as string),
+          program: mappedProgram,
+          programCategory: this.formData.programCategory || 'Semi Private',
+          location: this.formData.location || 'Kolam Utama',
+          status: this.formData.status || 'scheduled',
+          notes: this.formData.notes || '',
+          reminderEnabled: this.formData.reminderEnabled ?? false
+        };
+
+        console.log('Admin updating SEMI PRIVATE schedule:', updatedData);
+      } else {
+        // ✅ GROUP Update
+        const selectedCoaches = this.selectedCoaches();
+        const selectedStudents = this.selectedStudents();
+
+        if (selectedCoaches.length === 0) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error',
+            text: 'Pilih minimal 1 pelatih untuk group class!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        if (selectedStudents.length === 0) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error',
+            text: 'Pilih minimal 1 siswa untuk group class!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        if (!this.groupName()) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Error',
+            text: 'Nama group class wajib diisi!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        const coachesData = this.coaches()
+          .filter(c => selectedCoaches.includes(c._id!))
+          .map(c => ({ _id: c._id, fullName: c.fullName, phone: c.phone }));
+
+        const studentsData = this.students()
+          .filter(s => selectedStudents.includes(s._id!))
+          .map(s => ({ _id: s._id, fullName: s.fullName, phone: s.phone }));
+
+        if (coachesData.length === 0 || studentsData.length === 0) {
+          this.showSweetAlert({
+            icon: 'error',
+            title: 'Data Tidak Lengkap',
+            text: 'Pelatih atau Siswa tidak ditemukan!',
+            confirmButtonColor: '#3b6fad'
+          });
+          this.isLoading.set(false);
+          return;
+        }
+
+        const firstStudentProgram = this.students().find(s => selectedStudents.includes(s._id!))?.programType || '';
+        const mappedProgram = this.mapProgramType(firstStudentProgram);
+
+        updatedData = {
+          scheduleType: 'group',
+          groupName: this.groupName(),
+          coachIds: selectedCoaches,
+          studentIds: selectedStudents,
+          coaches: coachesData,
+          students: studentsData,
+          date: this.toLocalDateString(this.formData.date as any),
+          startTime: this.formData.startTime || '08:00',
+          endTime: this.formData.endTime || '09:00',
+          duration: this.calculateDurationTime(this.formData.startTime as string, this.formData.endTime as string),
+          program: mappedProgram,
+          programCategory: this.formData.programCategory || 'Group',
+          location: this.formData.location || 'Kolam Utama',
+          status: this.formData.status || 'scheduled',
+          notes: this.formData.notes || '',
+          reminderEnabled: this.formData.reminderEnabled ?? false
+        };
+
+        console.log('Admin updating GROUP schedule:', updatedData);
+      }
+    }
+
+    this.scheduleService.updateSchedule(this.selectedSchedule()!._id!, updatedData).subscribe({
+      next: (response) => {
+        console.log('Update response:', response);
+        this.closeModal();
+        this.isLoading.set(false);
+        const scheduleType = this.scheduleType();
+        const message = scheduleType === 'private'
+          ? 'Jadwal Private berhasil diupdate'
+          : scheduleType === 'semiPrivate'
+            ? 'Jadwal Semi Private berhasil diupdate'
+            : 'Jadwal Group Class berhasil diupdate';
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Berhasil!',
+          text: message,
+          timer: 2000,
+          showConfirmButton: false
+        });
+        this.loadSchedules();
+      },
+      error: (error: any) => {
+        console.error('Update error:', error);
+        this.isLoading.set(false);
+        const errorMsg = error?.error?.error || error?.error?.message || error?.message || 'Gagal mengupdate jadwal';
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: errorMsg,
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+
+
+  /**
+   * ✅ Helper: Calculate duration
+   */
+  private calculateDurationTime(startTime: string, endTime: string): number {
+    try {
+      const [startHour, startMin] = startTime.split(':').map(Number);
+      const [endHour, endMin] = endTime.split(':').map(Number);
+
+      const startMinutes = startHour * 60 + startMin;
+      const endMinutes = endHour * 60 + endMin;
+
+      return endMinutes - startMinutes;
+    } catch {
+      return 60; // Default 60 minutes
+    }
+  }
+
+
+  /**
+   * ✅ Delete schedule
+   */
+  async deleteSchedule(id: string): Promise<void> {
+    const schedule = this.schedules().find(s => s._id === id);
+
+    if (schedule && !this.canDeleteSchedule(schedule)) {
+      this.showSweetAlert({
+        icon: 'error',
+        title: 'Akses Ditolak',
+        text: 'Anda tidak memiliki akses untuk menghapus jadwal!',
+        confirmButtonColor: '#3b6fad'
+      });
+      return;
+    }
+
+    const result = await this.showSweetAlert({
+      title: 'Hapus Jadwal?',
+      text: 'Apakah Anda yakin ingin menghapus jadwal ini?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#f44336',
+      cancelButtonColor: '#999',
+      confirmButtonText: 'Ya, Hapus!',
+      cancelButtonText: 'Batal'
+    });
+
+    if (!result.isConfirmed) return;
+
+    this.isLoading.set(true);
+
+    this.scheduleService.deleteSchedule(id).subscribe({
+      next: () => {
+        this.schedules.update(list => list.filter(s => s._id !== id));
+        this.closeModal();
+        this.isLoading.set(false);
+
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Terhapus!',
+          text: 'Jadwal berhasil dihapus',
+          timer: 2000,
+          showConfirmButton: false
+        });
+      },
+      error: (error) => {
+        console.error('❌ Error:', error);
+        this.isLoading.set(false);
+
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: error.message || 'Gagal menghapus jadwal',
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+
+  // ==================== STATUS & REMINDER ====================
+
+  updateStatus(id: string, status: string): void {
+    this.scheduleService.updateScheduleStatus(id, status).subscribe({
+      next: () => {
+        this.loadSchedules();
+
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Berhasil!',
+          text: 'Status berhasil diupdate',
+          timer: 2000,
+          showConfirmButton: false
+        });
+      },
+      error: (error) => {
+        console.error('❌ Error:', error);
+
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: error.message || 'Gagal mengupdate status',
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+
+  toggleReminder(schedule: Schedule): void {
+    if (!schedule._id) return;
+
+    const newStatus = !schedule.reminderEnabled;
+
+    this.scheduleService.toggleReminder(schedule._id, newStatus).subscribe({
+      next: () => {
+        this.loadSchedules();
+
+        this.showSweetAlert({
+          icon: 'success',
+          title: 'Berhasil!',
+          text: `Pengingat WhatsApp ${newStatus ? 'diaktifkan' : 'dinonaktifkan'}`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+      },
+      error: (error) => {
+        console.error('❌ Error:', error);
+
+        this.showSweetAlert({
+          icon: 'error',
+          title: 'Gagal!',
+          text: error.message || 'Gagal mengubah status pengingat',
+          confirmButtonColor: '#3b6fad'
+        });
+      }
+    });
+  }
+
+  // Fungsi untuk mendapatkan nama hari (Senin, Selasa, dll)
+  getDayNamed(dateInput: string | Date): string {
+    if (!dateInput) return '-';
+    const date = new Date(dateInput);
+    // Menggunakan locale 'id-ID' untuk Bahasa Indonesia
+    return new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(date);
+  }
+
+
+  // ... di dalam class ScheduleComponent
+
+  // Fungsi Konfirmasi & Kirim
+  confirmManualReminder(type: 'daily' | 'weekly') {
+    const title = type === 'daily' ? 'Kirim Rekap Harian?' : 'Kirim Rekap Mingguan?';
+    const text = type === 'daily'
+      ? 'Sistem akan mengirimkan jadwal HARI INI ke masing-masing pelatih dan rekap ke Admin.'
+      : 'Sistem akan mengirimkan jadwal MINGGU INI (Senin-Minggu) ke masing-masing pelatih dan rekap ke Admin.';
+
+    Swal.fire({
+      title: title,
+      text: text,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#25D366', // Warna WA
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Ya, Kirim Sekarang!',
+      cancelButtonText: 'Batal'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        this.sendManualReminder(type);
+      }
+    });
+  }
+
+  // Fungsi Panggil API Backend
+  sendManualReminder(type: 'daily' | 'weekly') {
+    this.isLoading.set(true); // Aktifkan loading spinner
+
+    // Asumsi Anda punya service 'scheduleService' yang terhubung ke backend
+    // Endpoint backend perlu dibuat untuk handle trigger manual ini
+    this.scheduleService.triggerManualReminder(type).subscribe({
+      next: (response) => {
+        this.isLoading.set(false);
+        Swal.fire({
+          title: 'Berhasil!',
+          text: `Pesan rekap ${type === 'daily' ? 'harian' : 'mingguan'} sedang diproses dan dikirim.`,
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false
+        });
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        console.error('Gagal mengirim rekap:', err);
+        Swal.fire('Error', 'Gagal mengirim pesan rekap. Silakan coba lagi.', 'error');
+      }
+    });
+  }
+
+  // ==================== UTILITY METHODS ====================
+
+  calculateDuration(): void {
+    if (this.formData.startTime && this.formData.endTime) {
+      try {
+        const [startHour, startMin] = (this.formData.startTime as string).split(':').map(Number);
+        const [endHour, endMin] = (this.formData.endTime as string).split(':').map(Number);
+
+        const startMinutes = startHour * 60 + startMin;
+        const endMinutes = endHour * 60 + endMin;
+
+        this.formData.duration = endMinutes - startMinutes;
+      } catch (error) {
+        console.error('❌ Error:', error);
+      }
+    }
+  }
+
+  formatDate(date: Date | string | undefined): string {
+    try {
+      if (!date) return '';
+      const d = new Date(date);
+
+      if (isNaN(d.getTime())) return '';
+
+      return d.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    } catch (error) {
+      console.error('❌ Error:', error);
+      return '';
+    }
+  }
+
+  formatTime(time: string): string {
+    return time || '';
+  }
+
+  getStatusColor(status: string | undefined): string {
+    const option = this.statusOptions.find(o => o.value === status);
+    return option?.color || '#999';
+  }
+
+  getStatusLabel(status: string | undefined): string {
+    const option = this.statusOptions.find(o => o.value === status);
+    return option?.label || status || '';
+  }
+
+  switchViewMode(mode: 'calendar' | 'list'): void {
+    this.viewMode.set(mode);
+  }
+
+  getMonthName(): string {
+    try {
+      return this.currentMonth().toLocaleDateString('id-ID', {
+        month: 'long',
+        year: 'numeric'
+      });
+    } catch (error) {
+      console.error('❌ Error:', error);
+      return '';
+    }
+  }
+
+  getSchedulesForDate(date: Date): Schedule[] {
+    try {
+      const dateStr = this.toLocalDateString(date);
+
+      return (this.filteredSchedules() || []).filter(s => {
+        if (!s || !s.date) return false;
+
+        try {
+          return this.toLocalDateString(s.date) === dateStr;
+        } catch {
+          return false;
+        }
+      });
+    } catch (error) {
+      console.error('❌ Error:', error);
+      return [];
+    }
+  }
+
+  onFilterChange(): void {
+    console.log('🔄 Filter changed');
+  }
+
+  /**
+   * ✅ Get display name
+   */
+  getScheduleDisplayName(schedule: Schedule): string {
+    if (schedule.scheduleType === 'private') {
+      return schedule.studentName || 'Jadwal';
+    } else {
+      return schedule.groupName || 'Group Class';
+    }
+  }
+
+  /**
+   * ✅ Get participants info
+   */
+  getScheduleParticipants(schedule: Schedule): string {
+    if (schedule.scheduleType === 'private') {
+      return `${schedule.coachName} - ${schedule.studentName}`;
+    } else {
+      const coachNames = schedule.coaches?.map(c => c.fullName).join(', ') || 'Unknown';
+      const studentCount = schedule.students?.length || 0;
+      return `${coachNames} (${studentCount} siswa)`;
+    }
+  }
+
+  /**
+   * ✅ DEBUG: Complete breakdown
+   */
+
+}

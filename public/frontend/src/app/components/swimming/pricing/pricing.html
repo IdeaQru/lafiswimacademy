@@ -1,0 +1,275 @@
+<!-- src/app/pages/pricing/pricing.html -->
+
+<section class="pricing-section" id="pricing">
+  <div class="container">
+    <!-- Section Header -->
+    <div class="section-header">
+      <span class="section-badge">💰 Program & Harga</span>
+      <h2 class="section-title">Program Renang Kami</h2>
+      <p class="section-description">
+        Pilih program yang sesuai dengan kebutuhan Anda. Hubungi kami untuk informasi harga lengkap!
+      </p>
+    </div>
+
+    <!-- Program Info Cards Grid (Dinamis dari Konfigurasi Kelas Admin) -->
+    <div class="pricing-grid">
+      @for (program of programs(); track trackByProgramName($index, program)) {
+        <div [class]="getCardClass(program)">
+          @if (program.badge) {
+          <div [class]="getBadgeClass(program)">{{ program.badge }}</div>
+          }
+
+          <div class="card-header">
+            <div class="plan-icon">{{ program.icon }}</div>
+            <div class="plan-titles">
+              <span class="plan-type">{{ program.category }}</span>
+              <h3 class="plan-name">{{ program.name }}</h3>
+            </div>
+          </div>
+
+          <div [class]="getHighlightClass(program)">
+            <p class="highlight-text">{{ program.students }}</p>
+            <p class="highlight-subtext">{{ program.highlightSubtext }}</p>
+          </div>
+
+          <ul class="features-list">
+            @for (subcategory of program.subcategories; track trackBySubcategory($index, subcategory)) {
+            <li>
+              <span class="check-icon">✓</span>
+              <span>{{ subcategory }}</span>
+              <button 
+                type="button"
+                class="info-btn"
+                (click)="openInfoModal(subcategory, program.name)"
+                title="Lihat informasi">
+                ℹ️
+              </button>
+            </li>
+            }
+          </ul>
+
+          @if (program.comingSoon) {
+          <button 
+            type="button"
+            class="btn-plan coming-soon-btn" 
+            disabled>
+            <span>⏳ {{ program.name }} - Segera Hadir</span>
+          </button>
+          } @else {
+          <button 
+            type="button"
+            class="btn-plan"
+            [class.featured-btn]="program.featured"
+            (click)="handleProgramClick(program)">
+            <span>📞 Tanya Harga & Daftar</span>
+            <span class="arrow">→</span>
+          </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- ==================== CONTACT SECTION ==================== -->
+    <div class="contact-cta-section">
+      <div class="cta-content">
+        <h3 class="cta-title">Tertarik dengan Program Kami?</h3>
+        <p class="cta-description">
+          Hubungi kami sekarang untuk konsultasi gratis dan informasi harga terlengkap!
+        </p>
+      </div>
+
+      <div class="contact-methods">
+        <button 
+          type="button" 
+          class="contact-btn whatsapp-btn" 
+          (click)="contactWhatsApp()">
+          <span class="contact-icon">💬</span>
+          <span class="contact-text">Chat WhatsApp</span>
+        </button>
+
+        <button 
+          type="button" 
+          class="contact-btn phone-btn" 
+          (click)="contactPhone()">
+          <span class="contact-icon">☎️</span>
+          <span class="contact-text">Telepon: 0821-4004-4677</span>
+        </button>
+
+        <button 
+          type="button" 
+          class="contact-btn email-btn" 
+          (click)="contactEmail()">
+          <span class="contact-icon">✉️</span>
+          <span class="contact-text">Email Kami</span>
+        </button>
+
+        <button 
+          type="button" 
+          class="contact-btn form-btn" 
+          (click)="openInquiryModal()">
+          <span class="contact-icon">📝</span>
+          <span class="contact-text">Isi Form Inquiry</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== INFO MODAL ==================== -->
+@if (showInfoModal() && selectedSubcategoryInfo()) {
+<div class="modal active info-modal-wrapper" (click)="$event.target === $event.currentTarget && closeInfoModal()">
+  <div class="modal-content info-modal">
+    <button 
+      type="button" 
+      class="modal-close" 
+      (click)="closeInfoModal()">
+      &times;
+    </button>
+
+    <h2 class="modal-title">📚 {{ selectedSubcategoryInfo()?.name }}</h2>
+    
+    <div class="info-content">
+      <p class="description">{{ selectedSubcategoryInfo()?.description }}</p>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="info-label">👥 Usia</span>
+          <span class="info-value">{{ selectedSubcategoryInfo()?.ageRange }}</span>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">⏱️ Durasi</span>
+          <span class="info-value">{{ selectedSubcategoryInfo()?.duration }}</span>
+        </div>
+      </div>
+
+      <div class="benefits-section">
+        <h3 class="benefits-title">✨ Manfaat Program</h3>
+        <ul class="benefits-list">
+          @for (benefit of selectedSubcategoryInfo()?.benefits || []; track benefit) {
+          <li>{{ benefit }}</li>
+          }
+        </ul>
+      </div>
+
+      <button 
+        type="button"
+        class="btn-inquiry-from-info"
+        (click)="openInquiryModal(selectedProgramForInfo(), selectedSubcategoryInfo()?.name); closeInfoModal()">
+        📞 Daftar Sekarang
+      </button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- ==================== INQUIRY MODAL ==================== -->
+@if (showModal()) {
+<div class="modal active" (click)="$event.target === $event.currentTarget && closeModal()">
+  <div class="modal-content inquiry-modal">
+    <button 
+      type="button" 
+      class="modal-close" 
+      (click)="closeModal()"
+      aria-label="Close modal">
+      &times;
+    </button>
+
+    <h2 class="modal-title">📋 Form Inquiry Program</h2>
+    <p class="modal-subtitle">Isi data Anda dan kami akan kirim ke WhatsApp Admin</p>
+
+    <!-- Success Message -->
+    @if (submitMessage()) {
+    <div class="alert alert-success">
+      {{ submitMessage() }}
+    </div>
+    }
+
+    <!-- Error Message -->
+    @if (submitError()) {
+    <div class="alert alert-error">
+      {{ submitError() }}
+    </div>
+    }
+
+    <!-- Form -->
+    @if (!submitMessage()) {
+    <div class="inquiry-form">
+      <!-- Name -->
+      <div class="form-group">
+        <label>Nama Lengkap *</label>
+        <input
+          type="text"
+          [(ngModel)]="formName"
+          placeholder="Masukkan nama Anda"
+        />
+      </div>
+
+      <!-- Email -->
+      <div class="form-group">
+        <label>Email *</label>
+        <input
+          type="email"
+          [(ngModel)]="formEmail"
+          placeholder="email@example.com"
+        />
+      </div>
+
+      <!-- Phone -->
+      <div class="form-group">
+        <label>Nomor WhatsApp *</label>
+        <input
+          type="tel"
+          [(ngModel)]="formPhone"
+          placeholder="0821-XXXX-XXXX"
+        />
+      </div>
+
+      <!-- Program -->
+      <div class="form-group">
+        <label>Program Pilihan *</label>
+        <select [(ngModel)]="formProgram" (change)="onProgramSelectChange()">
+          <option value="">-- Pilih Program --</option>
+          @for (program of programs(); track program.code) {
+            @if (!program.comingSoon) {
+            <option [value]="program.name">{{ program.name }}</option>
+            }
+          }
+        </select>
+      </div>
+
+      <!-- Subcategory -->
+      <div class="form-group">
+        <label>Tipe Program *</label>
+        <select [(ngModel)]="formSubcategory">
+          <option value="">-- Pilih Tipe --</option>
+          @if (formProgram) {
+            @for (subcat of getSubcategoriesForProgram(formProgram); track trackBySubcategory($index, subcat)) {
+            <option [value]="subcat">{{ subcat }}</option>
+            }
+          }
+        </select>
+      </div>
+
+      <!-- Message -->
+      <div class="form-group">
+        <label>Pertanyaan / Pesan</label>
+        <textarea
+          [(ngModel)]="formMessage"
+          rows="4"
+          placeholder="Tuliskan pertanyaan Anda..."
+        ></textarea>
+      </div>
+
+      <!-- Submit Button -->
+      <button 
+        type="button"
+        class="btn-submit" 
+        (click)="sendToWhatsApp()">
+        📤 Kirim ke WhatsApp
+      </button>
+    </div>
+    }
+  </div>
+</div>
+}

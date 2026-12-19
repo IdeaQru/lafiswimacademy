@@ -1,0 +1,547 @@
+.dashboard-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 75px;
+  background: white;
+  box-shadow: 0 2px 20px rgba(102, 126, 234, 0.1);
+  z-index: 1000;
+  border-bottom: 1px solid rgba(102, 126, 234, 0.08);
+  transition: all 0.3s ease;
+
+  @media (max-width: 768px) {
+    height: 65px;
+  }
+
+  .navbar-container {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    max-width: 100%;
+
+    @media (max-width: 768px) {
+      padding: 0 1rem;
+    }
+  }
+
+  // ==================== MOBILE MENU TOGGLE ====================
+  .menu-toggle {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, #f8f9ff 0%, #e8ebff 100%);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.3s ease;
+
+    @media (max-width: 1024px) {
+      display: flex;
+    }
+
+    .hamburger {
+      width: 24px;
+      height: 3px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 3px;
+      transition: all 0.3s ease;
+      margin: 0 auto;
+    }
+
+    &:hover {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+
+      .hamburger {
+        background: white;
+      }
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+
+  // ==================== NAVBAR BRAND ====================
+  .navbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+    cursor: pointer;
+    transition: all 0.3s ease;
+
+    &:hover {
+      .brand-logo img {
+        transform: scale(1.08) rotate(5deg);
+      }
+
+      .brand-text h1 {
+        background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+    }
+
+    .brand-logo {
+      position: relative;
+      flex-shrink: 0;
+
+      img {
+        width: 50px;
+        height: 50px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 3px solid transparent;
+        background: linear-gradient(white, white) padding-box,
+                    linear-gradient(135deg, #667eea 0%, #764ba2 100%) border-box;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.25);
+        transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+        @media (max-width: 768px) {
+          width: 42px;
+          height: 42px;
+        }
+      }
+
+      // Glow effect
+      &::after {
+        content: '';
+        position: absolute;
+        top: -3px;
+        left: -3px;
+        right: -3px;
+        bottom: -3px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 14px;
+        opacity: 0;
+        z-index: -1;
+        transition: opacity 0.3s ease;
+        filter: blur(8px);
+      }
+
+      &:hover::after {
+        opacity: 0.6;
+      }
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+
+      @media (max-width: 480px) {
+        display: none;
+      }
+
+      h1 {
+        font-size: 1.4rem;
+        font-weight: 800;
+        margin: 0;
+        line-height: 1;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        white-space: nowrap;
+        transition: all 0.3s ease;
+        letter-spacing: -0.5px;
+
+        @media (max-width: 768px) {
+          font-size: 1.2rem;
+        }
+      }
+
+      .brand-tagline {
+        font-size: 0.75rem;
+        color: #999;
+        margin: 0;
+        font-weight: 500;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+
+        @media (max-width: 768px) {
+          display: none;
+        }
+      }
+    }
+  }
+
+  // ==================== NAVBAR ACTIONS ====================
+  .navbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
+    .user-menu {
+      position: relative;
+
+      .user-menu-trigger {
+        display: flex;
+        align-items: center;
+        gap: 0.875rem;
+        padding: 0.5rem 1rem;
+        background: linear-gradient(135deg, #f8f9ff 0%, #e8ebff 100%);
+        border: 2px solid transparent;
+        border-radius: 50px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        position: relative;
+
+        @media (max-width: 768px) {
+          padding: 0.4rem 0.8rem;
+          gap: 0.6rem;
+        }
+
+        // Animated border
+        &::before {
+          content: '';
+          position: absolute;
+          inset: -2px;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          border-radius: 50px;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+          z-index: -1;
+        }
+
+        &:hover {
+          background: white;
+          transform: translateY(-2px);
+          box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2);
+
+          &::before {
+            opacity: 1;
+          }
+
+          .dropdown-icon {
+            transform: rotate(180deg);
+            color: #667eea;
+          }
+
+          .user-avatar {
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+            transform: scale(1.05);
+          }
+        }
+
+        &:active {
+          transform: translateY(0);
+        }
+
+        .user-avatar {
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+          transition: all 0.3s ease;
+          position: relative;
+          overflow: hidden;
+
+          @media (max-width: 768px) {
+            width: 38px;
+            height: 38px;
+          }
+
+          // Shimmer effect
+          &::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(
+              45deg,
+              transparent 30%,
+              rgba(255, 255, 255, 0.3) 50%,
+              transparent 70%
+            );
+            animation: shimmer 3s infinite;
+          }
+
+          .avatar-initial {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: white;
+            z-index: 1;
+            position: relative;
+
+            @media (max-width: 768px) {
+              font-size: 1.1rem;
+            }
+          }
+        }
+
+        .user-info {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.2rem;
+
+          @media (max-width: 900px) {
+            display: none;
+          }
+
+          .user-name {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #333;
+            line-height: 1;
+            transition: color 0.3s ease;
+          }
+
+          .user-role {
+            font-size: 0.75rem;
+            color: #999;
+            line-height: 1;
+            text-transform: capitalize;
+          }
+        }
+
+        .dropdown-icon {
+          font-size: 0.7rem;
+          color: #999;
+          transition: all 0.3s ease;
+
+          @media (max-width: 900px) {
+            display: none;
+          }
+        }
+      }
+
+      // ==================== USER DROPDOWN ====================
+      .user-dropdown {
+        position: absolute;
+        top: calc(100% + 12px);
+        right: 0;
+        width: 280px;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-15px) scale(0.95);
+        transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        z-index: 1001;
+        overflow: hidden;
+
+        &.show {
+          opacity: 1;
+          visibility: visible;
+          transform: translateY(0) scale(1);
+        }
+
+        .dropdown-header {
+          padding: 1.75rem 1.5rem;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          position: relative;
+          overflow: hidden;
+
+          // Decorative circles
+          &::before,
+          &::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+          }
+
+          &::before {
+            width: 120px;
+            height: 120px;
+            top: -30px;
+            right: -30px;
+          }
+
+          &::after {
+            width: 80px;
+            height: 80px;
+            bottom: -20px;
+            left: -20px;
+          }
+
+          .user-avatar-large {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+            position: relative;
+            z-index: 1;
+
+            .avatar-initial-large {
+              font-size: 1.8rem;
+              font-weight: 700;
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              -webkit-background-clip: text;
+              -webkit-text-fill-color: transparent;
+            }
+          }
+
+          .user-details {
+            text-align: center;
+            position: relative;
+            z-index: 1;
+
+            .name {
+              font-size: 1.1rem;
+              font-weight: 700;
+              color: white;
+              margin: 0 0 0.35rem 0;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+
+            .email {
+              font-size: 0.85rem;
+              color: rgba(255, 255, 255, 0.9);
+              margin: 0;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+          }
+        }
+
+        .dropdown-divider {
+          height: 1px;
+          background: linear-gradient(90deg, 
+            transparent 0%, 
+            rgba(102, 126, 234, 0.2) 50%, 
+            transparent 100%);
+          margin: 0;
+        }
+
+        .dropdown-menu {
+          list-style: none;
+          padding: 0.75rem 0;
+          margin: 0;
+
+          li {
+            margin: 0;
+
+            .dropdown-item {
+              display: flex;
+              align-items: center;
+              gap: 1rem;
+              padding: 1rem 1.5rem;
+              color: #333;
+              text-decoration: none;
+              font-size: 0.95rem;
+              font-weight: 600;
+              transition: all 0.3s ease;
+              cursor: pointer;
+              width: 100%;
+              border: none;
+              background: transparent;
+              text-align: left;
+              position: relative;
+
+              // Hover effect bar
+              &::before {
+                content: '';
+                position: absolute;
+                left: 0;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 4px;
+                height: 0;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border-radius: 0 4px 4px 0;
+                transition: height 0.3s ease;
+              }
+
+              .item-icon {
+                font-size: 1.3rem;
+                width: 28px;
+                text-align: center;
+                transition: transform 0.3s ease;
+              }
+
+              &:hover {
+                background: linear-gradient(135deg, #f8f9ff 0%, #e8ebff 100%);
+                color: #667eea;
+                padding-left: 2rem;
+
+                &::before {
+                  height: 60%;
+                }
+
+                .item-icon {
+                  transform: scale(1.15);
+                }
+              }
+
+              &.logout-btn {
+                color: #f44336;
+
+                &::before {
+                  background: linear-gradient(135deg, #f44336 0%, #d32f2f 100%);
+                }
+
+                &:hover {
+                  background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
+                  color: #d32f2f;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ==================== ANIMATIONS ====================
+@keyframes shimmer {
+  0% {
+    transform: rotate(0deg) translate(-50%, -50%);
+  }
+  100% {
+    transform: rotate(360deg) translate(-50%, -50%);
+  }
+}
+
+// ==================== RESPONSIVE ====================
+@media (max-width: 768px) {
+  .dashboard-navbar {
+    .navbar-container {
+      .user-menu {
+        .user-dropdown {
+          width: 260px;
+          right: -10px;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-navbar {
+    .navbar-container {
+      .user-menu {
+        .user-dropdown {
+          width: calc(100vw - 2rem);
+          right: -1rem;
+        }
+      }
+    }
+  }
+}

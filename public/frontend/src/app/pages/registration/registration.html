@@ -1,0 +1,315 @@
+<!-- src/app/pages/registration/registration.html -->
+
+<div class="registration-container">
+    <!-- Header -->
+    <div class="registration-header">
+        <button class="back-button" (click)="backToHome()">
+            ← Kembali ke Beranda
+        </button>
+        <div class="header-content">
+            <div class="logo">🏊</div>
+            <h1>Pendaftaran Siswa Baru</h1>
+            <p>Lafi Swimming Academy</p>
+        </div>
+    </div>
+
+    <!-- Progress Steps -->
+    <div class="progress-container">
+        <div class="progress-steps">
+            <div class="step" [class.active]="currentStep >= 1" [class.completed]="currentStep > 1">
+                <div class="step-number">1</div>
+                <div class="step-label">Data Pribadi</div>
+            </div>
+            <div class="step-line" [class.active]="currentStep > 1"></div>
+            <div class="step" [class.active]="currentStep >= 2" [class.completed]="currentStep > 2">
+                <div class="step-number">2</div>
+                <div class="step-label">Data Orang Tua</div>
+            </div>
+            <div class="step-line" [class.active]="currentStep > 2"></div>
+            <div class="step" [class.active]="currentStep >= 3" [class.completed]="currentStep > 3">
+                <div class="step-number">3</div>
+                <div class="step-label">Program & Info</div>
+            </div>
+            <div class="step-line" [class.active]="currentStep > 3"></div>
+            <div class="step" [class.active]="currentStep >= 4">
+                <div class="step-number">4</div>
+                <div class="step-label">Kesehatan & Lainnya</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Container -->
+    <div class="form-container">
+        <form class="registration-form">
+            <!-- ========== STEP 1: Personal Information ========== -->
+            <div class="form-step" *ngIf="currentStep === 1">
+                <h2>📋 Data Pribadi Siswa</h2>
+                <p class="step-description">Lengkapi informasi pribadi siswa dengan benar</p>
+
+                <div class="form-group">
+                    <label>ID Siswa</label>
+                    <input type="text" [(ngModel)]="studentForm.studentId" name="studentId" readonly>
+                    <small>ID akan digenerate otomatis</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Nama Lengkap *</label>
+                    <input type="text" [(ngModel)]="studentForm.fullName" name="fullName"
+                        placeholder="Masukkan nama lengkap" required>
+                </div>
+                <div class="form-group">
+                    <label>Nama Panggilan *</label>
+                    <input type="text" [(ngModel)]="studentForm.shortName" name="shortName"
+                        placeholder="Contoh: Andi, Budi, dll" required>
+                    <small>Nama panggilan singkat untuk identifikasi di kelas</small>
+                </div>
+
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tanggal Lahir *</label>
+                        <input type="date" [(ngModel)]="studentForm.dateOfBirth" name="dateOfBirth" required>
+                        <small *ngIf="calculateAge() > 0">Umur: {{ calculateAge() }} tahun</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Jenis Kelamin *</label>
+                        <select [(ngModel)]="studentForm.gender" name="gender" required>
+                            <option value="">Pilih Jenis Kelamin</option>
+                            <option value="Laki-laki">Laki-laki</option>
+                            <option value="Perempuan">Perempuan</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== STEP 2: Parent Information ========== -->
+            <div class="form-step" *ngIf="currentStep === 2">
+                <h2>👨‍👩‍👧 Data Orang Tua / Wali</h2>
+                <p class="step-description">Informasi orang tua atau wali siswa</p>
+
+                <div class="form-group">
+                    <label>Nama Orang Tua / Wali *</label>
+                    <input type="text" [(ngModel)]="studentForm.parentName" name="parentName"
+                        placeholder="Nama lengkap orang tua/wali" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Nomor Telepon / WhatsApp *</label>
+                        <input type="tel" [(ngModel)]="studentForm.phone" name="phone" placeholder="08xxxxxxxxxx"
+                            required>
+                        <small>Format: 10-15 digit angka (untuk notifikasi WhatsApp)</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" [(ngModel)]="studentForm.email" name="email"
+                            placeholder="email@example.com">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Alamat Lengkap *</label>
+                    <textarea [(ngModel)]="studentForm.address" name="address" rows="4"
+                        placeholder="Jalan, Kelurahan, Kecamatan, Kota" required></textarea>
+                </div>
+            </div>
+
+            <!-- ========== STEP 3: Program Selection & Location ========== -->
+            <div class="form-step" *ngIf="currentStep === 3">
+                <h2>🏊‍♂️ Pilihan Program Renang</h2>
+                <p class="step-description">Pilih program dan kategori yang sesuai dengan kebutuhan Anda</p>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tipe Program *</label>
+                        <select [(ngModel)]="studentForm.programType" name="programType"
+                            (change)="onProgramTypeChange()" required>
+                            <option value="">Pilih Tipe Program</option>
+                            <option *ngFor="let prog of registrationPrograms()" [value]="prog.code">
+                                {{ prog.icon }} {{ prog.name }}{{ prog.categoryLabel ? ' - ' + prog.categoryLabel : '' }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori Program *</label>
+                        <select [(ngModel)]="studentForm.programCategory" name="programCategory" required
+                            [disabled]="!studentForm.programType">
+                            <option value="">Pilih Kategori</option>
+                            <option *ngFor="let category of getAvailableCategories()" [value]="category">
+                                {{ category }}
+                            </option>
+                        </select>
+                        <small *ngIf="!studentForm.programType">Pilih tipe program terlebih dahulu</small>
+                    </div>
+                </div>
+
+                <!-- Program Details Card -->
+                <div class="program-details" *ngIf="studentForm.programType">
+                    <div class="detail-card">
+                        <h3>{{ getProgramTitle() }}</h3>
+                        <p class="detail-description">{{ getProgramDescription() }}</p>
+                        <div class="detail-info">
+                            <span class="info-item">
+                                <strong>👥 Jumlah Siswa:</strong> {{ getProgramParticipants() }}
+                            </span>
+                            <span class="info-item">
+                                <strong>⏱️ Durasi:</strong> {{ getProgramDuration() }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Lokasi Kolam <span class="required-asterisk">*</span></label>
+                        <input type="text" [(ngModel)]="studentForm.poolLocation" name="poolLocation"
+                            placeholder="Contoh: Kolam Renang Lidah Kulon, Jl. Raya Lidah Kulon No.309" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Hari Latihan Pilihan *</label>
+                        <select [(ngModel)]="studentForm.trainingDay" name="trainingDay" required>
+                            <option value="">Pilih Hari</option>
+                            <option value="Senin">Senin</option>
+                            <option value="Selasa">Selasa</option>
+                            <option value="Rabu">Rabu</option>
+                            <option value="Kamis">Kamis</option>
+                            <option value="Jumat">Jumat</option>
+                            <option value="Sabtu">Sabtu</option>
+                            <option value="Minggu">Minggu</option>
+                            <option value="Fleksibel">Fleksibel</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Program Info Cards (Dinamis dari Konfigurasi Kelas) -->
+                <div class="program-info" *ngIf="homePrograms().length > 0">
+                    <h3>📚 Informasi Semua Program:</h3>
+                    <div class="info-cards">
+                        <div *ngFor="let prog of homePrograms()" [class]="getInfoCardClass(prog.code)">
+                            <strong>{{ prog.icon }} {{ prog.name }}</strong>
+                            <p><small>{{ prog.participants || prog.categoryLabel }} | {{ prog.duration || '60 menit' }}</small></p>
+                            <ul>
+                                <li *ngFor="let cat of prog.categories">{{ cat.name }}</li>
+                            </ul>
+                            <p *ngIf="prog.badge" style="font-size: 11px; color: #2980b9; margin-top: 8px;">{{ prog.badge }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== STEP 4: Health & Terms & Conditions ========== -->
+            <div class="form-step" *ngIf="currentStep === 4">
+                <h2>🏥 Informasi Kesehatan & Syarat Ketentuan</h2>
+                <p class="step-description">Informasi tambahan dan persetujuan syarat & ketentuan</p>
+
+                <!-- Health Condition -->
+                <div class="form-group">
+                    <label>Kondisi Kesehatan</label>
+                    <textarea [(ngModel)]="studentForm.healthCondition" name="healthCondition" rows="3"
+                        placeholder="Riwayat penyakit atau kondisi kesehatan khusus (opsional)"></textarea>
+                    <small>Informasi penting untuk keselamatan siswa</small>
+                </div>
+
+                <!-- Allergies -->
+                <div class="form-group">
+                    <label>Alergi</label>
+                    <textarea [(ngModel)]="studentForm.allergies" name="allergies" rows="3"
+                        placeholder="Alergi makanan, obat, atau lainnya (opsional)"></textarea>
+                </div>
+
+                <!-- Known From -->
+                <div class="form-group">
+                    <label>Bagaimana mengetahui informasi Lafi? *</label>
+                    <select [(ngModel)]="studentForm.knownFrom" name="knownFrom" required>
+                        <option value="">Pilih Sumber Informasi</option>
+                        <option value="Instagram">📱 Instagram (@lafiswimmingacademy)</option>
+                        <option value="TikTok">🎵 TikTok (@lafiswimmingacademy)</option>
+                        <option value="Facebook">f Facebook</option>
+                        <option value="WhatsApp">💬 Rekomendasi WhatsApp</option>
+                        <option value="Teman/Keluarga">👥 Teman / Keluarga</option>
+                        <option value="Google">🔍 Google Search</option>
+                        <option value="Iklan">📢 Iklan</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+
+                <!-- Terms & Conditions Section -->
+                <div class="terms-section">
+                    <h3>📜 Syarat & Ketentuan Lafi Swimming Academy</h3>
+
+                    <!-- Terms Accordion -->
+                    <div class="terms-accordion">
+                        <div class="term-item" *ngFor="let term of termsAndConditions">
+                            <div class="term-header" (click)="toggleTermExpand(term.id)">
+                                <span class="term-indicator">
+                                    <strong>Poin {{ term.id }}:</strong> {{ term.title }}
+                                </span>
+                                <span class="term-icon" [class.expanded]="isTermExpanded(term.id)">
+                                    {{ isTermExpanded(term.id) ? '▼' : '▶' }}
+                                </span>
+                            </div>
+                            <div class="term-content" *ngIf="isTermExpanded(term.id)">
+                                <p>{{ term.content }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- View All Terms Button -->
+                    <button type="button" class="btn-view-terms" (click)="openTermsModal()">
+                        📖 Lihat Semua Syarat & Ketentuan
+                    </button>
+
+                    <!-- Agreement Checkbox -->
+                    <div class="agreement-checkbox">
+                        <label class="checkbox-label">
+                            <input type="checkbox" [(ngModel)]="studentForm.agreedTerms" name="agreedTerms">
+                            <span>
+                                Saya telah membaca dan menyetujui
+                                <strong>Syarat & Ketentuan Lafi Swimming Academy</strong>
+                            </span>
+                        </label>
+                        <small *ngIf="!studentForm.agreedTerms" class="warning-text">
+                            ⚠️ Anda harus menyetujui syarat & ketentuan untuk melanjutkan pendaftaran
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Info Box -->
+                <div class="info-box success">
+                    <strong>✨ Data Siap untuk Dikirim!</strong>
+                    <p>Setelah Anda mengklik tombol di bawah, data pendaftaran akan dikirim langsung ke WhatsApp admin
+                        Lafi Swimming Academy melalui nomor <strong>{{ studentForm.phone }}</strong></p>
+                    <p style="margin-top: 10px; font-size: 13px; color: #27ae60;">
+                        ✓ Admin akan membalas dalam hitungan menit untuk konsultasi lengkap
+                    </p>
+                </div>
+            </div>
+
+            <!-- ========== Navigation Buttons ========== -->
+            <div class="form-actions">
+                <button type="button" class="btn-secondary" (click)="prevStep()" *ngIf="currentStep > 1"
+                    [disabled]="isLoading">
+                    ← Sebelumnya
+                </button>
+
+                <button type="button" class="btn-primary" (click)="nextStep()" *ngIf="currentStep < totalSteps"
+                    [disabled]="isLoading">
+                    Selanjutnya →
+                </button>
+
+                <button type="button" class="btn-submit" (click)="submitRegistration()"
+                    *ngIf="currentStep === totalSteps" [disabled]="isSubmitDisabled()">
+                    <span *ngIf="!isLoading">✓ Daftar Sekarang</span>
+                    <span *ngIf="isLoading">⏳ Memproses...</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Footer -->
+    <div class="registration-footer">
+        <p>© 2025 Lafi Swimming Academy. All rights reserved.</p>
+        <p><small>Data pendaftaran Anda akan diproses oleh admin Lafi Swimming Academy</small></p>
+    </div>
+</div>

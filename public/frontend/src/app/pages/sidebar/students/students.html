@@ -1,0 +1,767 @@
+<div class="students-container">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>👥 Data Siswa</h1>
+      <p>Kelola data siswa Lafi Swimming Academy</p>
+    </div>
+    <button class="btn-add" (click)="openModal()">
+      ➕ Tambah Siswa Baru
+    </button>
+  </div>
+
+  <!-- Statistics Cards -->
+  <div class="stats-grid">
+    <div class="stat-card active">
+      <div class="stat-icon">✅</div>
+      <div class="stat-info">
+        <!-- ✅ FIXED: Gunakan getTotalStudents() bukan students.length -->
+        <h3>{{ getTotalStudents() }}</h3>
+        <p>Total Siswa</p>
+      </div>
+    </div>
+    <div class="stat-card paid">
+      <div class="stat-icon">💰</div>
+      <div class="stat-info">
+        <!-- ✅ CORRECT: sudah gunakan countPaymentStatus() -->
+        <h3>{{ countPaymentStatus('Lunas') }}</h3>
+        <p>Pembayaran Lunas</p>
+      </div>
+    </div>
+    <div class="stat-card pending">
+      <div class="stat-icon">⏳</div>
+      <div class="stat-info">
+        <h3>{{ countPaymentStatus('Belum Bayar') }}</h3>
+        <p>Belum Bayar</p>
+      </div>
+    </div>
+    <div class="stat-card partial">
+      <div class="stat-icon">📊</div>
+      <div class="stat-info">
+        <h3>{{ countPaymentStatus('Cicilan') }}</h3>
+        <p>Cicilan</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Filter -->
+  <div class="filter-section">
+    <div class="search-box">
+      <input type="text" placeholder="🔍 Cari nama atau ID siswa..." [(ngModel)]="searchQuery"
+        (input)="onSearch($event.target.value)" class="search-input">
+    </div>
+
+    <div class="filter-group">
+      <select [(ngModel)]="filterPaymentStatus" (change)="onFilterChange()" class="filter-select">
+        <option value="Semua">💰 Semua Status</option>
+        <option value="Lunas">✅ Lunas</option>
+        <option value="Cicilan">⏳ Cicilan</option>
+        <option value="Belum Bayar">❌ Belum Bayar</option>
+      </select>
+
+      <select [(ngModel)]="filterSession" (change)="onFilterChange()" class="filter-select">
+        <option value="">🎫 Semua Sisa Sesi</option>
+        <option value="low">⚠️ Sisa Sesi Hampir Habis (≤ {{ lowSessionThreshold }})</option>
+      </select>
+
+      <select [(ngModel)]="filterProgram" (change)="onFilterChange()" class="filter-select">
+        <option value="Semua">🏊 Semua Program</option>
+        <option *ngFor="let prog of programTypes" [value]="prog.value">{{ prog.label }}</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-state">
+    <div class="spinner"></div>
+    <p>Memuat data siswa...</p>
+  </div>
+
+  <!-- Table Section -->
+  <div *ngIf="!isLoading && filteredStudents.length > 0" class="table-section">
+    <div class="table-wrapper">
+      <table class="students-table">
+        <thead>
+          <tr>
+            <th class="col-no">No</th>
+            <th class="col-photo">Foto</th>
+            <th class="col-name">Nama Siswa</th>
+            <th class="col-id">ID Siswa</th>
+            <th class="col-payment">Status Pembayaran</th>
+            <th class="col-training">Latihan (Bulan Ini)</th>
+            <th class="col-sessions"> Kuota Sesi</th>
+
+            <th class="col-action">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let student of getPaginatedStudents(); let i = index; trackBy: trackByStudentId"
+            class="table-row">
+
+            <!-- No -->
+            <td class="col-no">{{ (currentPage - 1) * itemsPerPage + i + 1 }}</td>
+
+            <!-- Foto Siswa -->
+            <td class="col-photo">
+              <div class="photo-thumbnail">
+                <img *ngIf="student.photo; else noPhotoTable" [src]="getPhotoUrl(student.photo)"
+                  alt="{{ student.fullName }}" class="photo-img" (click)="viewDetails(student)"
+                  (error)="onImageError($event)" loading="lazy" />
+                <ng-template #noPhotoTable>
+                  <div class="photo-placeholder-mini">👤</div>
+                </ng-template>
+              </div>
+            </td>
+
+            <!-- Nama Siswa -->
+            <td class="col-name">
+              <span class="student-name">{{ student.fullName }}</span>
+            </td>
+
+            <!-- ID Siswa -->
+            <td class="col-id">
+              <code class="id-badge">{{ student.studentId }}</code>
+            </td>
+
+            <!-- Status Pembayaran -->
+            <td class="col-payment">
+              <span class="badge" [ngClass]="getPaymentStatusBadgeClass(student.paymentStatus)">
+                {{ student.paymentStatus }}
+              </span>
+            </td>
+
+            <!-- Latihan Bulan Ini -->
+            <td class="col-training">
+              <div class="training-display">
+                <span class="training-number">{{ getTrainingCount(student._id || student.studentId) }}</span>
+                <span class="training-label">sesi</span>
+              </div>
+            </td>
+            <td class="col-sessions">
+              <span class="sessions-badge">
+                {{ student.sessions }} Sesi
+              </span>
+              <span *ngIf="getSessionState(student) !== 'none'" class="remaining-badge"
+                [ngClass]="'remaining-' + getSessionState(student)"
+                title="Sisa sesi = kuota - sesi terpakai">
+                <ng-container *ngIf="getSessionState(student) === 'out'; else hasRemaining">Sesi habis</ng-container>
+                <ng-template #hasRemaining>Sisa {{ student.remainingSessions }}</ng-template>
+              </span>
+            </td>
+
+            <!-- Aksi -->
+            <td class="col-action">
+              <div class="action-buttons">
+                <button class="btn-icon btn-view" (click)="viewDetails(student)" title="Lihat Detail">
+                  👁️
+                </button>
+                <button class="btn-icon btn-payment-history" (click)="viewPaymentHistory(student)"
+                  title="Riwayat Pembayaran">
+                  💳
+                </button>
+                <button class="btn-icon btn-edit" (click)="openModal(student)" title="Edit">
+                  ✏️
+                </button>
+                <button class="btn-icon btn-delete" (click)="deleteStudent(student)" title="Hapus">
+                  🗑️
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Empty State -->
+  <div *ngIf="!isLoading && filteredStudents.length === 0" class="empty-state">
+    <div class="empty-icon">📭</div>
+    <h3>Tidak ada siswa</h3>
+    <p>Mulai dengan menambahkan siswa baru</p>
+    <button class="btn-add" (click)="openModal()">➕ Tambah Siswa</button>
+  </div>
+
+  <!-- Pagination -->
+  <div *ngIf="!isLoading && totalPages > 1" class="pagination-section">
+    <button class="page-btn" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
+      ← Sebelumnya
+    </button>
+
+    <div class="page-numbers">
+      <button *ngFor="let page of getPageNumbers()" class="page-num" [class.active]="page === currentPage"
+        (click)="changePage(page)">
+        {{ page }}
+      </button>
+    </div>
+
+    <button class="page-btn" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
+      Selanjutnya →
+    </button>
+  </div>
+
+  <!-- ==================== MODAL: ADD/EDIT STUDENT ==================== -->
+  <div *ngIf="showModal" class="modal-overlay" (click)="closeModal()">
+    <div class="modal-content modal-large" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>{{ isEditMode ? '✏️ Edit Siswa' : '✨ Tambah Siswa Baru' }}</h2>
+        <button class="btn-close" (click)="closeModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- ✅ PHOTO UPLOAD SECTION - UNTUK SEMUA MODE (ADD/EDIT) -->
+        <div class="photo-upload-container">
+          <div class="photo-preview">
+            <div class="preview-image-wrapper">
+              <img *ngIf="photoPreview || studentForm.photo"
+                [src]="photoPreview || getPhotoUrl(studentForm.photo || undefined)"
+                alt="{{ studentForm.fullName || 'Foto Siswa' }}" class="preview-image" (error)="onImageError($event)" />
+              <div *ngIf="!photoPreview && !studentForm.photo" class="preview-placeholder">
+                <span class="placeholder-icon">📷</span>
+                <p>Tambah Foto Siswa</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="upload-controls">
+            <label class="btn-upload">
+              <span>📤 Pilih Foto</span>
+              <input type="file" accept="image/*" (change)="onPhotoSelected($event)" [disabled]="isLoading"
+                style="display: none" />
+            </label>
+
+            <button *ngIf="photoPreview || studentForm.photo" type="button" class="btn-remove"
+              (click)="clearPhotoPreview()" [disabled]="isLoading">
+              🗑️ Hapus Foto
+            </button>
+
+            <p class="upload-hint">💡 Format: JPG, PNG, WebP | Max: 5MB (Auto Compress)</p>
+          </div>
+        </div>
+
+        <!-- FORM DATA -->
+        <form class="student-form">
+          <!-- Row 1: Nama & Tanggal Lahir -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nama Lengkap *</label>
+              <input type="text" [(ngModel)]="studentForm.fullName" name="fullName" placeholder="Masukkan nama lengkap"
+                class="form-input">
+            </div>
+            <div class="form-group">
+              <label for="shortName">Nama Panggilan</label>
+              <input type="text" id="shortName" [(ngModel)]="studentForm.shortName" name="shortName" class="form-input"
+                placeholder="Masukkan nama panggilan" />
+            </div>
+            <div class="form-group">
+              <label>Tanggal Lahir *</label>
+              <input type="date" [(ngModel)]="studentForm.dateOfBirth" name="dateOfBirth" class="form-input">
+              <small *ngIf="studentForm.dateOfBirth">
+                Umur: {{ calculateAge(studentForm.dateOfBirth) }} tahun
+              </small>
+            </div>
+          </div>
+
+          <!-- Row 2: Jenis Kelamin & Nomor Telepon -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Jenis Kelamin *</label>
+              <select [(ngModel)]="studentForm.gender" name="gender" class="form-input">
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>No. Telepon/WhatsApp *</label>
+              <input type="tel" [(ngModel)]="studentForm.phone" name="phone" placeholder="08xxxxxxxxxx"
+                class="form-input">
+            </div>
+          </div>
+
+          <!-- Row 3: Nama Orang Tua & Email -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nama Orang Tua/Wali *</label>
+              <input type="text" [(ngModel)]="studentForm.parentName" name="parentName" placeholder="Nama orang tua"
+                class="form-input">
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" [(ngModel)]="studentForm.email" name="email" placeholder="email@example.com"
+                class="form-input">
+            </div>
+          </div>
+
+          <!-- Alamat -->
+          <div class="form-group full-width">
+            <label>Alamat Lengkap *</label>
+            <textarea [(ngModel)]="studentForm.address" name="address" placeholder="Jalan, Kelurahan, Kecamatan, Kota"
+              rows="3" class="form-textarea"></textarea>
+          </div>
+
+          <!-- Row 4: Program Type & Category -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tipe Program *</label>
+              <select [(ngModel)]="studentForm.programType" name="programType" (change)="onProgramTypeChange()"
+                class="form-input">
+                <option *ngFor="let prog of getProgramTypesForForm()" [value]="prog.value">
+                  {{ prog.label }}
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Kategori Program *</label>
+              <select [(ngModel)]="studentForm.programCategory" name="programCategory" class="form-input">
+                <option *ngFor="let cat of getCategoriesForForm()" [value]="cat">
+                  {{ cat }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 5: Hari & Lokasi Latihan -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Hari Latihan *</label>
+              <select [(ngModel)]="studentForm.trainingDay" name="trainingDay" class="form-input">
+                <option *ngFor="let day of trainingDays" [value]="day">
+                  {{ day }}
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Lokasi Kolam *</label>
+              <input type="text" [(ngModel)]="studentForm.poolLocation" name="poolLocation"
+                placeholder="Contoh: Jl. Raya Lidah Kulon No.309" class="form-input">
+            </div>
+          </div>
+
+          <!-- Row 6: Status Pembayaran & Dapatkan Info -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>🏊 Jumlah Sesi Latihan/Bulan *</label>
+              <input type="number" [(ngModel)]="studentForm.sessions" name="sessions" min="1" max="100"
+                placeholder="Contoh: 4, 8, 12" class="form-input" required>
+              <small class="help-text">
+                ✅ Masukkan jumlah sesi yang direncanakan per bulan (min: 1, max: 100)
+              </small>
+            </div>
+            <div class="form-group">
+              <label>Status Pembayaran</label>
+              <select [(ngModel)]="studentForm.paymentStatus" name="paymentStatus" class="form-input">
+                <option value="Lunas">✅ Lunas</option>
+                <option value="Cicilan">⏳ Cicilan</option>
+                <option value="Belum Bayar">❌ Belum Bayar</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Dapatkan Info Dari</label>
+              <select [(ngModel)]="studentForm.knownFrom" name="knownFrom" class="form-input">
+                <option value="Instagram">📱 Instagram</option>
+                <option value="TikTok">🎵 TikTok</option>
+                <option value="Facebook">f Facebook</option>
+                <option value="WhatsApp">💬 WhatsApp</option>
+                <option value="Teman/Keluarga">👥 Teman/Keluarga</option>
+                <option value="Google">🔍 Google</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Kondisi Kesehatan & Alergi -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Kondisi Kesehatan</label>
+              <textarea [(ngModel)]="studentForm.healthCondition" name="healthCondition"
+                placeholder="Masukkan kondisi kesehatan (opsional)" rows="2" class="form-textarea"></textarea>
+            </div>
+            <div class="form-group">
+              <label>Alergi</label>
+              <textarea [(ngModel)]="studentForm.allergies" name="allergies" placeholder="Masukkan alergi (opsional)"
+                rows="2" class="form-textarea"></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeModal()" [disabled]="isLoading">Batal</button>
+        <button class="btn-save" (click)="saveStudent()" [disabled]="isLoading">
+          {{ isLoading ? '⏳ Menyimpan...' : '✓ Simpan' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== MODAL: VIEW DETAILS ==================== -->
+  <!-- frontend/src/app/pages/sidebar/students/students.html -->
+
+  <!-- ==================== MODAL: VIEW DETAILS ==================== -->
+  <div *ngIf="selectedStudent" class="modal-overlay" (click)="closeDetails()">
+    <div class="modal-content modal-details" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>📋 Detail Siswa</h2>
+        <button class="btn-close" (click)="closeDetails()">✕</button>
+      </div>
+
+      <div class="modal-body details-body">
+        <!-- Photo Display -->
+        <div class="student-photo-section" *ngIf="selectedStudent?.photo">
+          <div class="student-photo-display">
+            <img [src]="getPhotoUrl(selectedStudent.photo)" alt="{{ selectedStudent.fullName }}" class="detail-photo"
+              (error)="onImageError($event)" loading="lazy" />
+          </div>
+        </div>
+
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Nama</span>
+            <span class="detail-value">{{ selectedStudent.fullName }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">ID Siswa</span>
+            <span class="detail-value">{{ selectedStudent.studentId }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Jenis Kelamin</span>
+            <span class="detail-value">{{ selectedStudent.gender }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Umur</span>
+            <span class="detail-value">{{ calculateAge(selectedStudent.dateOfBirth) }} tahun</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Telepon</span>
+            <span class="detail-value">{{ selectedStudent.phone }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Email</span>
+            <span class="detail-value">{{ selectedStudent.email || '-' }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Program</span>
+            <span class="detail-value">{{ selectedStudent.programCategory }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Hari Latihan</span>
+            <span class="detail-value">{{ selectedStudent.trainingDay }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Jumlah Latihan</span>
+            <span class="detail-value">{{ selectedStudent.sessions }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Status Pembayaran</span>
+            <span class="detail-value badge" [ngClass]="getPaymentStatusBadgeClass(selectedStudent.paymentStatus)">
+              {{ selectedStudent.paymentStatus }}
+            </span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Latihan Bulan Ini</span>
+            <span class="detail-value training-count">{{ getTrainingCount(selectedStudent._id ||
+              selectedStudent.studentId) }} sesi</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeDetails()">Tutup</button>
+        <button class="btn-secondary" (click)="viewPaymentHistory(selectedStudent); closeDetails()"
+          title="Lihat Pembayaran">
+          💳 Riwayat Pembayaran
+        </button>
+        <!-- ✅ NEW: Reset Counter Button -->
+        <button class="btn-warning" (click)="openResetCounterModal(selectedStudent); closeDetails()"
+          title="Reset Jumlah Latihan">
+          🔄 Reset Latihan
+        </button>
+        <button class="btn-edit" (click)="openModal(selectedStudent); closeDetails()">✏️ Edit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RESET COUNTER ==================== -->
+  <!-- ✅ NEW: Simple Reset Counter Modal -->
+  <div *ngIf="showResetCounterModal" class="modal-overlay" (click)="closeResetCounterModal()">
+    <div class="modal-content modal-reset-counter" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>🔄 Reset Jumlah Latihan</h2>
+        <button class="btn-close" (click)="closeResetCounterModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="reset-counter-info">
+          <div class="info-section">
+            <h3>{{ resetCounterForm.studentName }}</h3>
+            <p class="student-id">{{ resetCounterForm.studentId }}</p>
+          </div>
+
+          <!-- Current Count Display -->
+          <div class="current-count-display">
+            <div class="count-card">
+              <span class="count-icon">🏊</span>
+              <div class="count-content">
+                <span class="count-label">Jumlah Latihan Bulan Ini</span>
+                <span class="count-value">{{ resetCounterForm.currentCount }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Warning Message -->
+          <div class="warning-box">
+            <h4>⚠️ Perhatian!</h4>
+            <p>
+              Ketika Anda mereset, jumlah latihan untuk bulan ini akan dikosongkan dan direset ke 0.
+            </p>
+            <p>
+              <strong>Tindakan ini tidak dapat dibatalkan.</strong>
+            </p>
+          </div>
+
+          <!-- Confirmation Checkbox -->
+          <div class="confirmation-section">
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="resetCounterForm.confirmReset" class="checkbox-input">
+              <span>Saya setuju untuk mereset jumlah latihan siswa ini</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeResetCounterModal()" [disabled]="isLoading">
+          Batal
+        </button>
+        <button class="btn-danger" (click)="resetTrainingCount()"
+          [disabled]="isLoading || !resetCounterForm.confirmReset">
+          {{ isLoading ? '⏳ Mereset...' : '🔄 Reset Sekarang' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== MODAL: PAYMENT HISTORY ==================== -->
+  <div *ngIf="showPaymentModal && selectedPaymentStudent" class="modal-overlay" (click)="closePaymentHistory()">
+    <div class="modal-content modal-payment-history" (click)="$event.stopPropagation()">
+
+      <!-- Modal Header -->
+      <div class="modal-header">
+        <div class="payment-header-content">
+          <h2>💳 Riwayat Pembayaran & Latihan</h2>
+          <p class="payment-student-info">
+            <strong>{{ selectedPaymentStudent.fullName }}</strong>
+            <span class="student-id">({{ selectedPaymentStudent.studentId }})</span>
+          </p>
+        </div>
+        <button class="btn-close" (click)="closePaymentHistory()">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body payment-body">
+
+        <!-- QUICK INFO CARDS -->
+        <div class="quick-info-cards">
+          <div class="info-card">
+            <span class="info-icon">📅</span>
+            <div class="info-content">
+              <span class="info-label">Pembayaran Terakhir</span>
+              <span class="info-value">
+                {{ selectedPaymentStudent.paymentHistory && selectedPaymentStudent.paymentHistory.length > 0
+                ? formatDate(selectedPaymentStudent.paymentHistory[0].paymentDate)
+                : 'Belum ada pembayaran' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <span class="info-icon">🏊</span>
+            <div class="info-content">
+              <span class="info-label">Latihan Bulan Ini</span>
+              <span class="info-value">{{ getTrainingCount(selectedPaymentStudent._id!) }} kali</span>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <span class="info-icon">💰</span>
+            <div class="info-content">
+              <span class="info-label">Status Pembayaran</span>
+              <span class="info-value badge" [ngClass]="{
+                'badge-success': selectedPaymentStudent.paymentStatus === 'Lunas',
+                'badge-warning': selectedPaymentStudent.paymentStatus === 'Cicilan',
+                'badge-danger': selectedPaymentStudent.paymentStatus === 'Belum Bayar'
+              }">
+                {{ selectedPaymentStudent.paymentStatus }}
+              </span>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <span class="info-icon">📱</span>
+            <div class="info-content">
+              <span class="info-label">Kontak</span>
+              <span class="info-value">{{ selectedPaymentStudent.phone }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTION BUTTONS -->
+        <div class="reminder-actions">
+          <button type="button" class="btn btn-whatsapp" (click)="sendWhatsAppReminder(selectedPaymentStudent)"
+            [disabled]="isLoading || !selectedPaymentStudent.phone" title="Kirim pengingat ke WhatsApp gateway">
+            💬 Kirim Pengingat WhatsApp
+          </button>
+
+          <button type="button" class="btn btn-secondary" (click)="copyReminderMessage(selectedPaymentStudent)"
+            title="Copy pesan ke clipboard">
+            📋 Copy Pesan
+          </button>
+        </div>
+
+        <!-- ADD PAYMENT SECTION -->
+        <div class="payment-section add-payment-section">
+          <div class="section-header">
+            <h3>➕ Tambah Pembayaran Baru</h3>
+          </div>
+
+          <div class="payment-form">
+            <!-- Row 1: Tanggal & Jumlah -->
+            <div class="form-row">
+              <div class="form-group">
+                <label for="paymentDate">Tanggal Pembayaran *</label>
+                <input id="paymentDate" type="date" [(ngModel)]="paymentForm.paymentDate" name="paymentDate"
+                  class="form-input">
+              </div>
+              <div class="form-group">
+                <label for="amount">Jumlah (Rp) *</label>
+                <input id="amount" type="number" [(ngModel)]="paymentForm.amount" name="amount" placeholder="0"
+                  class="form-input" min="0">
+              </div>
+            </div>
+
+            <!-- Row 2: Metode & Catatan -->
+            <div class="form-row">
+              <div class="form-group">
+                <label for="paymentMethod">Metode Pembayaran</label>
+                <select id="paymentMethod" [(ngModel)]="paymentForm.paymentMethod" name="paymentMethod"
+                  class="form-input">
+                  <option value="Transfer">🏦 Transfer Bank</option>
+                  <option value="Tunai">💵 Tunai</option>
+                  <option value="E-Wallet">📱 E-Wallet</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="notes">Catatan</label>
+                <input id="notes" type="text" [(ngModel)]="paymentForm.notes" name="notes"
+                  placeholder="Catatan tambahan (opsional)" class="form-input">
+              </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="form-actions">
+              <button class="btn-save" (click)="addPayment()" [disabled]="isLoading">
+                <span *ngIf="!isLoading">➕ Tambah Pembayaran</span>
+                <span *ngIf="isLoading">⏳ Menyimpan...</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAYMENT HISTORY SECTION -->
+        <div class="payment-section history-section">
+          <div class="section-header">
+            <h3>📋 Riwayat Pembayaran</h3>
+            <span class="record-count">{{ selectedPaymentStudent.paymentHistory?.length || 0 }} transaksi</span>
+          </div>
+
+          <!-- Payment History Table -->
+          <div
+            *ngIf="selectedPaymentStudent.paymentHistory && selectedPaymentStudent.paymentHistory.length > 0; else noPaymentHistory"
+            class="payment-history-table">
+            <table class="payment-table">
+              <thead>
+                <tr>
+                  <th class="col-no">No</th>
+                  <th class="col-date">Tanggal</th>
+                  <th class="col-method">Metode</th>
+                  <th class="col-amount">Jumlah</th>
+                  <th class="col-notes">Catatan</th>
+                  <th class="col-action">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let payment of selectedPaymentStudent.paymentHistory; let i = index" class="payment-row">
+                  <td class="col-no">{{ i + 1 }}</td>
+                  <td class="col-date">
+                    <span class="date-badge">{{ payment.paymentDate | date:'dd/MM/yyyy' }}</span>
+                  </td>
+                  <td class="col-method">
+                    <span class="method-badge">
+                      {{ getPaymentMethodIcon(payment.paymentMethod) }} {{ payment.paymentMethod }}
+                    </span>
+                  </td>
+                  <td class="col-amount">
+                    <span class="amount-badge">Rp {{ payment.amount | number:'0.0-0' }}</span>
+                  </td>
+                  <td class="col-notes">
+                    <span class="notes-text">{{ payment.notes || '-' }}</span>
+                  </td>
+                  <td class="col-action">
+                    <button class="btn-icon btn-delete-payment" (click)="deletePayment(payment._id)"
+                      title="Hapus pembayaran" [disabled]="isLoading">
+                      🗑️
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State -->
+          <ng-template #noPaymentHistory>
+            <div class="empty-state-payment">
+              <div class="empty-icon">📭</div>
+              <p>Belum ada riwayat pembayaran</p>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- PAYMENT SUMMARY SECTION -->
+        <div class="payment-section summary-section">
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span class="summary-label">Total Pembayaran</span>
+              <span class="summary-value">Rp {{ getTotalPayment(selectedPaymentStudent.paymentHistory) | number:'0.0-0'
+                }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Status Pembayaran</span>
+              <span class="summary-value"
+                [ngClass]="'badge-' + getPaymentStatusBadgeClass(selectedPaymentStudent.paymentStatus)">
+                {{ selectedPaymentStudent.paymentStatus }}
+              </span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Jumlah Transaksi</span>
+              <span class="summary-value">{{ selectedPaymentStudent.paymentHistory?.length || 0 }} transaksi</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closePaymentHistory()">Tutup</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Notification -->
+  <div *ngIf="showNotification" class="notification" [ngClass]="'notification-' + notificationType">
+    <span class="notification-message">{{ notificationMessage }}</span>
+  </div>
+</div>

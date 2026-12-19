@@ -1,0 +1,139 @@
+<!-- src/app/pages/coaches/coaches.html -->
+
+<section class="coaches-section" id="coaches">
+  <div class="container">
+    
+    <!-- Section Header -->
+    <div class="section-header">
+      <span class="section-badge">Tim Profesional</span>
+      <h2 class="section-title">Pelatih Berpengalaman</h2>
+      <p class="section-description">
+        Dipandu oleh pelatih tersertifikasi dengan pengalaman bertahun-tahun 
+        dalam membimbing siswa mencapai potensi terbaiknya
+      </p>
+    </div>
+
+    <!-- Loading State -->
+    @if (isLoading()) {
+      <div class="loading-container">
+        <div class="spinner"></div>
+        <p>Memuat data pelatih...</p>
+      </div>
+    }
+
+    <!-- Coaches Carousel -->
+    @if (!isLoading() && coaches().length > 0) {
+      <div class="coaches-carousel"
+           (mouseenter)="pauseAutoSlide()"
+           (mouseleave)="resumeAutoSlide()">
+        
+        <!-- Carousel Track -->
+        <div class="carousel-track">
+          <div class="carousel-slides" 
+               [style.transform]="'translateX(-' + (currentIndex() * 100) + '%)'">
+            
+            <!-- Generate slides dynamically -->
+            @for (slideIndex of getSlideArray(); track slideIndex) {
+              <div class="carousel-slide">
+                <div class="coaches-grid">
+                  
+                  <!-- Show coaches for this slide -->
+                  @for (coach of getCoachesForSlide(slideIndex); track coach._id || coach.fullName) {
+                    
+                    <div class="coach-card" 
+                         [class.active]="getIsCoachActiveForSlide(slideIndex, coach)">
+                      
+                      <!-- Photo -->
+                      <div class="coach-photo-container">
+                        <img [src]="getPhotoUrl(coach.photo)" 
+                             [alt]="coach.fullName"
+                             class="coach-photo"
+                             loading="lazy"
+                             (error)="$event.target.src='assets/images/default-avatar.svg'">
+                        <div class="coach-overlay">
+                          <span class="coach-experience">
+                            {{ coach.experience }} Tahun Pengalaman
+                          </span>
+                        </div>
+                      </div>
+
+                      <!-- Info -->
+                      <div class="coach-info">
+                        <h3 class="coach-name">{{ coach.fullName }}</h3>
+                        
+                        @if (coach.bio) {
+                          <p class="coach-bio">{{ coach.bio }}</p>
+                        }
+                        
+                        <div class="coach-status">
+                          <span class="status-badge" 
+                                [class.active]="coach.status === 'Aktif'">
+                            {{ coach.status }}
+                          </span>
+                        </div>
+                      </div>
+                      
+                    </div>
+                  }
+                  
+                </div>
+              </div>
+            }
+            
+          </div>
+        </div>
+
+        <!-- Navigation Arrows -->
+        <button class="carousel-btn prev" 
+                (click)="prevSlide()"
+                [disabled]="getTotalSlides() <= 1"
+                [attr.aria-label]="'Previous slide'"
+                type="button">
+          ‹
+        </button>
+        
+        <button class="carousel-btn next" 
+                (click)="nextSlide()"
+                [disabled]="getTotalSlides() <= 1"
+                [attr.aria-label]="'Next slide'"
+                type="button">
+          ›
+        </button>
+
+        <!-- Dots Indicator -->
+        @if (getTotalSlides() > 1) {
+          <div class="carousel-dots">
+            @for (dot of getSlideArray(); track dot) {
+              <button class="dot"
+                      [class.active]="dot === currentIndex()"
+                      (click)="goToSlide(dot)"
+                      [attr.aria-label]="'Go to slide ' + (dot + 1)"
+                      type="button">
+              </button>
+            }
+          </div>
+        }
+
+        <!-- Auto Slide Toggle -->
+        <button class="auto-slide-toggle" 
+                (click)="toggleAutoSlide()"
+                [class.active]="isAutoSliding()"
+                [title]="isAutoSliding() ? 'Pause auto slide' : 'Resume auto slide'"
+                type="button">
+          {{ isAutoSliding() ? '⏸' : '▶' }}
+        </button>
+        
+      </div>
+    }
+
+    <!-- Empty State -->
+    @if (!isLoading() && coaches().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">👥</div>
+        <h3>Belum Ada Data Pelatih</h3>
+        <p>Data pelatih akan ditampilkan di sini</p>
+      </div>
+    }
+    
+  </div>
+</section>

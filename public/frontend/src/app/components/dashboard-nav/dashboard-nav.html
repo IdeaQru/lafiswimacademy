@@ -1,0 +1,71 @@
+<nav class="dashboard-navbar">
+  <div class="navbar-container">
+    <!-- Mobile Menu Toggle Button -->
+    <button class="menu-toggle" (click)="toggleSidebar()" aria-label="Toggle Menu">
+      <span class="hamburger"></span>
+      <span class="hamburger"></span>
+      <span class="hamburger"></span>
+    </button>
+
+    <!-- Logo/Brand -->
+    <div class="navbar-brand">
+      <div class="brand-logo">
+        <img src="/assets/icon/logo.png" alt="Lafi Swimming Academy Logo">
+      </div>
+      <div class="brand-text">
+        <h1>Lafi Swimming Academy</h1>
+        <p class="brand-tagline">Swim with Confidence</p>
+      </div>
+    </div>
+
+    <!-- Right side actions -->
+    <div class="navbar-actions">
+      <!-- User Menu Dropdown -->
+      <div class="user-menu">
+        <button class="user-menu-trigger" (click)="toggleUserMenu()">
+          <!-- User Avatar dengan Initial -->
+          <div class="user-avatar">
+            <span class="avatar-initial">
+              {{ (user()?.fullName || 'Admin').charAt(0).toUpperCase() }}
+            </span>
+          </div>
+          <div class="user-info">
+            <span class="user-name">{{ user()?.fullName || 'Admin' }}</span>
+            <span class="user-role">{{ user()?.role || 'Administrator' }}</span>
+          </div>
+          <span class="dropdown-icon">▼</span>
+        </button>
+
+        <!-- Dropdown Menu -->
+        <div class="user-dropdown" [class.show]="isUserMenuOpen()">
+          <div class="dropdown-header">
+            <div class="user-avatar-large">
+              <span class="avatar-initial-large">
+                {{ (user()?.fullName || 'Admin').charAt(0).toUpperCase() }}
+              </span>
+            </div>
+            <div class="user-details">
+              <p class="name">{{ user()?.fullName || 'Admin' }}</p>
+              <p class="email">{{ user()?.email || 'admin@lafi.com' }}</p>
+            </div>
+          </div>
+          <div class="dropdown-divider"></div>
+          <ul class="dropdown-menu">
+            <li>
+              <a routerLink="/dashboard/settings" class="dropdown-item">
+                <span class="item-icon">⚙️</span>
+                <span>Pengaturan</span>
+              </a>
+            </li>
+            <li>
+              <button class="dropdown-item logout-btn" (click)="logout()">
+                <span class="item-icon">🚪</span>
+                <span>Logout</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>

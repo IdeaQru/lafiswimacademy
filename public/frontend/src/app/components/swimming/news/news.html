@@ -1,0 +1,239 @@
+<section class="news-section">
+  <div class="container">
+    <!-- SECTION HEADER -->
+    <div class="section-header">
+      <div class="section-badge">📰 BERITA & ARTIKEL</div>
+      <h2 class="section-title">Berita Terbaru Lafi</h2>
+      <p class="section-description">
+        Dapatkan informasi terkini tentang program, event, dan artikel menarik dari Lafi Swimming Academy
+      </p>
+    </div>
+
+    <!-- LOADING STATE -->
+    <div *ngIf="isLoading()" class="loading-container">
+      <div class="spinner"></div>
+      <p>Memuat berita terbaru...</p>
+    </div>
+
+    <!-- FEATURED NEWS SECTION -->
+    <ng-container *ngIf="!isLoading() && featuredNews().length > 0">
+      <div class="featured-news">
+        <h3 class="featured-title">⭐ Berita Unggulan</h3>
+        <div class="featured-grid">
+          <div 
+            *ngFor="let news of featuredNews(); trackBy: trackByNewsId"
+            class="featured-card"
+            (click)="openNewsDetail(news)">
+            <!-- Featured Image -->
+            <div class="featured-image">
+              <img 
+                [src]="getCoverImageUrl(news.coverImage)" 
+                [alt]="news.title"
+                loading="lazy" />
+              <span class="featured-badge">FEATURED</span>
+            </div>
+
+            <!-- Featured Content -->
+            <div class="featured-content">
+              <!-- Meta Info -->
+              <div class="news-meta">
+                <span class="category-badge" [ngClass]="getCategoryClass(news.category)">
+                  {{ news.category }}
+                </span>
+                <span class="reading-time">{{ getReadingTime(news.content) }}</span>
+              </div>
+
+              <!-- Title -->
+              <h3 class="news-title">{{ news.title }}</h3>
+
+              <!-- Excerpt -->
+              <p class="news-excerpt">
+                {{ truncateText(news.excerpt || news.content, 150) }}
+              </p>
+
+              <!-- Footer -->
+              <div class="news-footer">
+                <span class="news-date">{{ formatDate(news.publishDate) }}</span>
+                <span class="news-author">{{ news.author || 'Admin' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- CATEGORY FILTER -->
+    <div *ngIf="!isLoading()" class="category-filter">
+      <button 
+        *ngFor="let category of categories"
+        class="filter-btn"
+        [class.active]="selectedCategory() === category"
+        (click)="filterByCategory(category)">
+        {{ category }}
+      </button>
+    </div>
+
+    <!-- NEWS GRID -->
+    <div *ngIf="!isLoading() && getPaginatedNews().length > 0" class="news-grid">
+      <div 
+        *ngFor="let news of getPaginatedNews(); trackBy: trackByNewsId"
+        class="news-card"
+        (click)="openNewsDetail(news)">
+        <!-- News Image -->
+        <div class="news-image">
+          <img 
+            [src]="getCoverImageUrl(news.coverImage)" 
+            [alt]="news.title"
+            loading="lazy" />
+          <div class="image-overlay">
+            <span class="read-more">Baca Selengkapnya →</span>
+          </div>
+        </div>
+
+        <!-- News Content -->
+        <div class="news-content">
+          <!-- Meta -->
+          <div class="news-meta">
+            <span class="category-badge" [ngClass]="getCategoryClass(news.category)">
+              {{ news.category }}
+            </span>
+            <span class="news-date">{{ formatDate(news.publishDate) }}</span>
+          </div>
+
+          <!-- Title -->
+          <h3 class="news-title">{{ news.title }}</h3>
+
+          <!-- Excerpt -->
+          <p class="news-excerpt">
+            {{ truncateText(news.excerpt || news.content, 120) }}
+          </p>
+
+          <!-- Footer -->
+          <div class="news-footer">
+            <span>{{ news.author || 'Admin' }}</span>
+            <span class="views">👁️ {{ news.views || 0 }} views</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div *ngIf="!isLoading() && getPaginatedNews().length === 0" class="empty-state">
+      <div class="empty-icon">📭</div>
+      <h3>Belum ada berita</h3>
+      <p>Berita untuk kategori ini sedang dipersiapkan</p>
+    </div>
+
+    <!-- PAGINATION -->
+    <div *ngIf="!isLoading() && getTotalPages() > 1" class="pagination">
+      <button 
+        class="page-btn"
+        [disabled]="currentPage() === 1"
+        (click)="changePage(currentPage() - 1)">
+        ← Sebelumnya
+      </button>
+
+      <div class="page-numbers">
+        <button 
+          *ngFor="let page of getPageNumbers()"
+          class="page-number"
+          [class.active]="currentPage() === page"
+          (click)="changePage(page)">
+          {{ page }}
+        </button>
+      </div>
+
+      <button 
+        class="page-btn"
+        [disabled]="currentPage() === getTotalPages()"
+        (click)="changePage(currentPage() + 1)">
+        Selanjutnya →
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- NEWS DETAIL MODAL -->
+<ng-container *ngIf="showModal() && selectedNews() as news">
+  <div class="news-modal-overlay" (click)="closeModal()">
+    <div class="news-modal" (click)="$event.stopPropagation()">
+      <!-- Modal Header -->
+      <div class="modal-header">
+        <button class="modal-close" (click)="closeModal()" aria-label="Close modal">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Cover Image -->
+      <div class="modal-cover">
+        <img 
+          [src]="getCoverImageUrl(news.coverImage)" 
+          [alt]="news.title" />
+      </div>
+
+      <!-- Modal Content -->
+      <div class="modal-content">
+        <!-- Modal Meta -->
+        <div class="modal-meta">
+          <span class="category-badge" [ngClass]="getCategoryClass(news.category)">
+            {{ news.category }}
+          </span>
+          <span class="modal-date">{{ formatDate(news.publishDate) }}</span>
+          <span class="reading-time">⏱️ {{ getReadingTime(news.content) }}</span>
+          <span class="views">👁️ {{ news.views || 0 }} views</span>
+        </div>
+
+        <!-- Modal Title -->
+        <h1 class="modal-title">{{ news.title }}</h1>
+
+        <!-- Modal Info Bar -->
+        <div class="modal-info">
+          <div class="info-item">
+            <span>✍️ Penulis:</span>
+            <strong>{{ news.author || 'Admin' }}</strong>
+          </div>
+          <div class="info-item">
+            <span>📅 Dipublikasikan:</span>
+            <strong>{{ formatDate(news.publishDate) }}</strong>
+          </div>
+          <div class="info-item">
+            <span>⏱️ Waktu Baca:</span>
+            <strong>{{ getReadingTime(news.content) }}</strong>
+          </div>
+        </div>
+
+        <!-- Modal Excerpt -->
+        <div class="modal-excerpt">
+          <p>{{ news.excerpt || news.content }}</p>
+        </div>
+
+        <!-- Modal Body - Content Paragraf -->
+        <div class="modal-body">
+          <div 
+            *ngFor="let paragraph of getParagraphs(news.content)"
+            class="content-paragraph">
+            {{ paragraph }}
+          </div>
+        </div>
+
+        <!-- Modal Tags -->
+        <div class="modal-tags" *ngIf="news.tags && news.tags.length > 0">
+          <span class="tag-label">🏷️ Tags:</span>
+          <button 
+            *ngFor="let tag of news.tags"
+            class="tag">
+            {{ tag }}
+          </button>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="modal-footer">
+          <p class="footer-text">
+            Terima kasih telah membaca artikel ini. Jika Anda memiliki pertanyaan atau ingin informasi lebih lanjut, 
+            silakan hubungi kami melalui WhatsApp atau formulir kontak.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</ng-container>
